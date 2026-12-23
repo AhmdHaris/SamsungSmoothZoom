@@ -1,0 +1,365 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Resets live in Tailwind's base layer so component utilities keep their expected cascade. */
+@layer base {
+  :root {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: var(--glass-page-bg);
+    color: var(--glass-text-primary);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body, #root { min-height: 100%; margin: 0; }
+  html { background: var(--glass-page-bg); }
+  body { min-width: 320px; min-height: 100vh; overscroll-behavior-y: contain; background: var(--glass-page-bg); }
+  button, input { font: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  a { color: inherit; text-decoration: none; }
+  ::selection { background: rgba(100, 170, 255, .3); }
+}
+
+/* Semantic material system: same components and geometry, adaptive materials only. */
+:root, html.dark {
+  color-scheme: dark;
+  --glass-page-bg: #0c1018;
+  --glass-page-gradient: radial-gradient(ellipse at 4% 0%, rgba(25,88,157,.24), transparent 34rem), radial-gradient(ellipse at 96% 27%, rgba(110,61,157,.18), transparent 30rem), linear-gradient(180deg, #0c1018 0%, #101725 54%, #0b1018 100%);
+  --glass-ambient-blue: rgba(25,130,220,.22);
+  --glass-ambient-violet: rgba(140,75,210,.16);
+  --glass-ambient-cyan: rgba(0,160,180,.12);
+  --glass-surface: linear-gradient(145deg, rgba(255,255,255,.07), rgba(255,255,255,.028));
+  --glass-surface-secondary: rgba(255,255,255,.045);
+  --glass-tint: rgba(14,21,34,.42);
+  --glass-border: rgba(255,255,255,.10);
+  --glass-highlight: rgba(255,255,255,.08);
+  --glass-text-primary: rgba(241,245,249,.96);
+  --glass-text-secondary: rgba(203,213,225,.78);
+  --glass-text-muted: rgba(198,211,228,.76);
+  --glass-button-surface: rgba(255,255,255,.085);
+  --glass-button-border: rgba(255,255,255,.14);
+  --glass-shadow: 0 18px 48px rgba(0,0,0,.22), inset 0 1px 0 var(--glass-highlight);
+  --glass-blur-tint: rgba(12,16,24,.34);
+  --glass-modal-surface: linear-gradient(145deg, rgba(28,39,57,.93), rgba(16,24,38,.96));
+  --glass-modal-scrim: rgba(3,7,14,.68);
+  --glass-accent-solid: #0369a1;
+  --glass-accent-solid-text: #f8fafc;
+  --glass-accent-soft: rgba(56,189,248,.22);
+  --glass-accent-soft-text: #e0f2fe;
+  --glass-status-healthy: #6ee7b7;
+  --glass-status-healthy-bg: rgba(16,185,129,.14);
+  --glass-status-partial: #fcd34d;
+  --glass-status-partial-bg: rgba(245,158,11,.14);
+  --glass-status-offline: #cbd5e1;
+  --glass-status-offline-bg: rgba(100,116,139,.18);
+  --glass-divider: rgba(255,255,255,.10);
+  --glass-focus-ring: rgba(56,189,248,.72);
+  --glass-fallback-dock: rgba(20,28,40,.76);
+  --glass-fallback-active: #7dd3fc;
+  --glass-graph-surface: rgba(255,255,255,.035);
+  --glass-graph-grid: rgba(255,255,255,.09);
+  --glass-graph-diagonal: rgba(255,255,255,.24);
+  --glass-graph-handle-fill: #0e1724;
+  --glass-graph-handle-stroke: #a8d5ff;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+  --glass-page-bg: #f2f6fb;
+  --glass-page-gradient: radial-gradient(ellipse at 4% 0%, rgba(54,145,225,.16), transparent 34rem), radial-gradient(ellipse at 96% 27%, rgba(160,110,210,.12), transparent 30rem), linear-gradient(180deg, #f2f6fb 0%, #eaf0f7 55%, #f4f7fb 100%);
+  --glass-ambient-blue: rgba(54,145,225,.14);
+  --glass-ambient-violet: rgba(160,110,210,.11);
+  --glass-ambient-cyan: rgba(42,160,180,.09);
+  --glass-surface: linear-gradient(145deg, rgba(255,255,255,.68), rgba(244,248,253,.46));
+  --glass-surface-secondary: rgba(236,242,250,.62);
+  --glass-tint: rgba(238,244,251,.36);
+  --glass-border: rgba(30,52,78,.13);
+  --glass-highlight: rgba(255,255,255,.88);
+  --glass-text-primary: rgba(15,23,42,.94);
+  --glass-text-secondary: rgba(30,41,59,.78);
+  --glass-text-muted: rgba(51,65,85,.86);
+  --glass-button-surface: rgba(255,255,255,.72);
+  --glass-button-border: rgba(30,52,78,.16);
+  --glass-shadow: 0 14px 36px rgba(33,56,83,.09), inset 0 1px 0 var(--glass-highlight);
+  --glass-blur-tint: rgba(242,246,251,.36);
+  --glass-modal-surface: linear-gradient(145deg, rgba(248,251,255,.92), rgba(236,243,251,.90));
+  --glass-modal-scrim: rgba(15,28,46,.32);
+  --glass-accent-solid: #0369a1;
+  --glass-accent-solid-text: #f8fafc;
+  --glass-accent-soft: rgba(2,132,199,.15);
+  --glass-accent-soft-text: #075985;
+  --glass-status-healthy: #065f46;
+  --glass-status-healthy-bg: rgba(16,185,129,.12);
+  --glass-status-partial: #92400e;
+  --glass-status-partial-bg: rgba(245,158,11,.14);
+  --glass-status-offline: #334155;
+  --glass-status-offline-bg: rgba(100,116,139,.14);
+  --glass-divider: rgba(30,52,78,.12);
+  --glass-focus-ring: rgba(2,132,199,.72);
+  --glass-fallback-dock: rgba(246,249,253,.82);
+  --glass-fallback-active: #0369a1;
+  --glass-graph-surface: rgba(30,50,75,.045);
+  --glass-graph-grid: rgba(30,50,75,.11);
+  --glass-graph-diagonal: rgba(30,50,75,.24);
+  --glass-graph-handle-fill: #ffffff;
+  --glass-graph-handle-stroke: #2563eb;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  isolation: isolate;
+  color: var(--glass-text-primary);
+  background: var(--glass-page-gradient);
+}
+.ambient { position: absolute; z-index: -1; pointer-events: none; border-radius: 9999px; filter: blur(60px); opacity: .5; }
+.ambient-one { width: 14rem; height: 14rem; top: 7rem; left: -7rem; background: var(--glass-ambient-blue); }
+.ambient-two { width: 18rem; height: 18rem; top: 38rem; right: -10rem; background: var(--glass-ambient-violet); }
+.ambient-three { width: 12rem; height: 12rem; bottom: 2rem; left: 24%; background: var(--glass-ambient-cyan); }
+.eyebrow { color: var(--glass-text-muted); font-size: 9px; font-weight: 700; letter-spacing: .15em; line-height: 1.4; }
+.text-secondary { color: var(--glass-text-secondary); }
+.version-chip { display: inline-flex; align-items: center; border: 1px solid var(--glass-border); border-radius: 9999px; padding: 5px 10px; color: var(--glass-text-muted); background: var(--glass-surface-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.panel-surface { border: 1px solid var(--glass-border); border-radius: 22px; color: var(--glass-text-primary); background: var(--glass-surface), var(--glass-tint); box-shadow: var(--glass-shadow); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.metric-box { min-width: 0; border: 1px solid var(--glass-border); border-radius: 14px; padding: 11px 12px; color: var(--glass-text-primary); background: var(--glass-surface-secondary); }
+.status-state { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--glass-border); border-radius: 9999px; padding: 6px 10px; font-size: 10px; font-weight: 750; letter-spacing: .09em; }
+.status-state-dot { width: 7px; height: 7px; border-radius: 9999px; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
+.status-state-healthy { color: var(--glass-status-healthy); background: var(--glass-status-healthy-bg); }
+.status-state-partial { color: var(--glass-status-partial); background: var(--glass-status-partial-bg); }
+.status-state-offline { color: var(--glass-status-offline); background: var(--glass-status-offline-bg); }
+.status-text { font-size: 10px; font-weight: 750; letter-spacing: .06em; }
+.status-text-healthy { color: var(--glass-status-healthy); }
+.status-text-pending { color: var(--glass-status-partial); }
+.status-text-fallback { color: var(--glass-status-offline); }
+.status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 9999px; background: var(--glass-status-offline); box-shadow: 0 0 0 4px var(--glass-status-offline-bg); }
+.status-dot-on { background: var(--glass-status-healthy); box-shadow: 0 0 0 4px var(--glass-status-healthy-bg), 0 0 16px color-mix(in srgb, var(--glass-status-healthy) 45%, transparent); }
+.log-line { overflow-wrap: anywhere; border-left: 2px solid rgba(96,165,250,.45); padding: 7px 0 7px 10px; color: var(--glass-text-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; line-height: 1.5; }
+.bezier-graph { display: block; max-height: 220px; touch-action: none; overflow: visible; }
+.graph-surface { fill: var(--glass-graph-surface); stroke: var(--glass-border); }
+.graph-grid { stroke: var(--glass-graph-grid); stroke-width: 1; }
+.graph-diagonal { stroke: var(--glass-graph-diagonal); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.graph-handle-line { stroke: rgba(125,190,255,.65); stroke-width: 1.5; }
+.graph-curve { fill: none; stroke: #70b7ff; stroke-width: 3.5; stroke-linecap: round; }
+.graph-handle-hit { fill: transparent; stroke: transparent; cursor: grab; pointer-events: all; }
+.graph-handle { fill: var(--glass-graph-handle-fill); stroke: var(--glass-graph-handle-stroke); stroke-width: 3; }
+.graph-marker { fill: #facc15; stroke: #fff; stroke-width: 2; }
+.modal-scrim { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--glass-modal-scrim); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.modal-panel { width: min(100%, 440px); border: 1px solid var(--glass-border); border-radius: 25px; padding: 20px; color: var(--glass-text-primary); background: var(--glass-modal-surface); box-shadow: var(--glass-shadow); }
+
+/* CNDY Liquid Glass floating bottom navigation. */
+.bottom-tabs-dock {
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  width: min(calc(100vw - 24px), 380px);
+  min-height: 68px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-tabs-mount {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+}
+.bottom-tabs-mount:empty { display: none; }
+.bottom-tabs-dock .liquid-tabs,
+.bottom-tabs-dock .liquid-tabs > button { touch-action: none; }
+.bottom-tabs-fallback {
+  width: 100%;
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--glass-button-border);
+  border-radius: 24px;
+  background: var(--glass-fallback-dock);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  touch-action: none;
+}
+.bottom-tabs-fallback-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 1px;
+  border: 0;
+  border-radius: 17px;
+  color: var(--glass-text-secondary);
+  background: transparent;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  touch-action: none;
+}
+.bottom-tabs-fallback-item.is-active {
+  color: var(--glass-fallback-active);
+  background: var(--glass-accent-soft);
+}
+.bottom-tabs-fallback-icon { font-size: 19px; line-height: 1; }
+
+
+/* iOS 26-inspired progressive scroll-edge blur, kept inside the React WebView. */
+.progressive-blur-root {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  overflow: clip;
+}
+.progressive-blur-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  contain: paint;
+}
+.progressive-blur-edge.is-visible { visibility: visible; }
+.progressive-blur-top {
+  top: 0;
+  height: 116px;
+}
+.progressive-blur-bottom {
+  bottom: 0;
+  height: calc(142px + env(safe-area-inset-bottom, 0px));
+}
+.progressive-blur-layer,
+.progressive-blur-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.progressive-blur-layer {
+  -webkit-backdrop-filter: blur(var(--progressive-blur-radius));
+  backdrop-filter: blur(var(--progressive-blur-radius));
+  transform: translateZ(0);
+}
+/* Each layer has a slightly different alpha envelope so the five radii blend
+   progressively instead of producing a single visible blur boundary. */
+.progressive-blur-layer-1 {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.34) 0%, rgba(0,0,0,.28) 34%, rgba(0,0,0,.12) 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.34) 0%, rgba(0,0,0,.28) 34%, rgba(0,0,0,.12) 72%, transparent 100%);
+}
+.progressive-blur-layer-2 {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.30) 0%, rgba(0,0,0,.25) 28%, rgba(0,0,0,.10) 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.30) 0%, rgba(0,0,0,.25) 28%, rgba(0,0,0,.10) 66%, transparent 100%);
+}
+.progressive-blur-layer-3 {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.26) 0%, rgba(0,0,0,.21) 24%, rgba(0,0,0,.08) 59%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.26) 0%, rgba(0,0,0,.21) 24%, rgba(0,0,0,.08) 59%, transparent 100%);
+}
+.progressive-blur-layer-4 {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.22) 0%, rgba(0,0,0,.17) 20%, rgba(0,0,0,.06) 52%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.22) 0%, rgba(0,0,0,.17) 20%, rgba(0,0,0,.06) 52%, transparent 100%);
+}
+.progressive-blur-layer-5 {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.18) 0%, rgba(0,0,0,.13) 16%, rgba(0,0,0,.045) 44%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.18) 0%, rgba(0,0,0,.13) 16%, rgba(0,0,0,.045) 44%, transparent 100%);
+}
+.progressive-blur-bottom .progressive-blur-layer {
+  -webkit-mask-image: var(--progressive-bottom-mask);
+  mask-image: var(--progressive-bottom-mask);
+}
+.progressive-blur-bottom .progressive-blur-layer-1 {
+  --progressive-bottom-mask: linear-gradient(to top, rgba(0,0,0,.34) 0%, rgba(0,0,0,.28) 34%, rgba(0,0,0,.12) 72%, transparent 100%);
+}
+.progressive-blur-bottom .progressive-blur-layer-2 {
+  --progressive-bottom-mask: linear-gradient(to top, rgba(0,0,0,.30) 0%, rgba(0,0,0,.25) 28%, rgba(0,0,0,.10) 66%, transparent 100%);
+}
+.progressive-blur-bottom .progressive-blur-layer-3 {
+  --progressive-bottom-mask: linear-gradient(to top, rgba(0,0,0,.26) 0%, rgba(0,0,0,.21) 24%, rgba(0,0,0,.08) 59%, transparent 100%);
+}
+.progressive-blur-bottom .progressive-blur-layer-4 {
+  --progressive-bottom-mask: linear-gradient(to top, rgba(0,0,0,.22) 0%, rgba(0,0,0,.17) 20%, rgba(0,0,0,.06) 52%, transparent 100%);
+}
+.progressive-blur-bottom .progressive-blur-layer-5 {
+  --progressive-bottom-mask: linear-gradient(to top, rgba(0,0,0,.18) 0%, rgba(0,0,0,.13) 16%, rgba(0,0,0,.045) 44%, transparent 100%);
+}
+.progressive-blur-tint {
+  background: linear-gradient(to bottom, var(--glass-blur-tint), transparent 78%);
+}
+.progressive-blur-bottom .progressive-blur-tint {
+  background: linear-gradient(to top, var(--glass-blur-tint), transparent 78%);
+}
+
+
+
+
+@supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+  .progressive-blur-layer { display: none; }
+}
+
+
+
+/* Narrow semantic classes for app-owned controls; official Liquid Glass internals stay intact. */
+.glass-btn-neutral {
+  color: var(--glass-text-primary);
+  background: var(--glass-button-surface);
+  border: 1px solid var(--glass-button-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.glass-btn-neutral:active { filter: brightness(.96); }
+.glass-btn-neutral:disabled { opacity: .52; cursor: not-allowed; }
+.glass-badge-accent {
+  color: var(--glass-accent-soft-text);
+  background: var(--glass-accent-soft);
+  border: 1px solid var(--glass-button-border);
+}
+.glass-pill-meta {
+  color: var(--glass-text-secondary);
+  background: var(--glass-surface-secondary);
+  border: 1px solid var(--glass-border);
+}
+.glass-btn-accent {
+  color: var(--glass-accent-solid-text);
+  background: var(--glass-accent-solid);
+  border: 1px solid color-mix(in srgb, var(--glass-accent-solid) 78%, var(--glass-text-primary));
+  box-shadow: 0 5px 16px rgba(3,105,161,.18), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.glass-btn-active {
+  color: var(--glass-accent-soft-text);
+  background: var(--glass-accent-soft);
+  border: 1px solid var(--glass-button-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.glass-inset-box {
+  color: var(--glass-text-primary);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-surface-secondary);
+}
+.glass-divider-top { border-top: 1px solid var(--glass-divider); }
+.glass-btn-accent:active,
+.glass-btn-active:active { filter: brightness(.94); }
+.glass-btn-accent:disabled,
+.glass-btn-active:disabled { opacity: .52; cursor: not-allowed; }
+.glass-btn-accent:focus-visible,
+.glass-btn-active:focus-visible,
+.glass-btn-neutral:focus-visible,
+.bottom-tabs-fallback-item:focus-visible {
+  outline: 2px solid var(--glass-focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-btn-accent,
+  .glass-btn-active { transition: none; }
+}

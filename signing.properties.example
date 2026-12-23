@@ -1,0 +1,7 @@
+# Copy this file to signing.properties and replace every value.
+# The keystore path is relative to the project root.
+storeFile=.signing/SamsungSmoothZoom-release.jks
+storeType=JKS
+storePassword=REPLACE_WITH_A_LONG_UNIQUE_PASSWORD
+keyAlias=samsung-smooth-zoom
+keyPassword=REPLACE_WITH_A_LONG_UNIQUE_PASSWORD

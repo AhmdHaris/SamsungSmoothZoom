@@ -1,0 +1,9 @@
+Samsung Smooth Zoom includes the following third-party software in its bundled web UI:
+
+liquid-glass-surfaces 0.1.0-rc.0
+Source: https://github.com/CNDY1390/liquid-glass-surfaces
+License: Apache License 2.0
+Upstream copyright notices: Copyright 2026 Kyant; Copyright 2025 Kyant (AndroidLiquidGlass).
+A copy of the Apache License 2.0 is provided in this directory as liquid-glass-surfaces-APACHE-2.0.txt.
+
+The library is bundled into the local WebView assets at build time. No external script or CDN is loaded by the installed application.
