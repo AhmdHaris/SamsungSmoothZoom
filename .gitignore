@@ -19,3 +19,6 @@ web-ui/.vite/
 app/src/main/assets/liquidglass/
 __pycache__/
 *.pyc
+
+.kotlin/
+*.pfx
