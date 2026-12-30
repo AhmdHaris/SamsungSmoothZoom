@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Structural checks for the 0.5.6 card container navigation, destructive Mochi alerts and graphics defaults."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +33,14 @@ def main() -> int:
             "Launcher Activity must render the native Compose app")
     require("android.webkit" not in activity and "WebView" not in activity,
             "MainActivity must not contain a WebView bridge")
-    require("MochiTheme(look = look, isDark = isDark, transition = themeReveal)" in ui and "MochiLooks.Ios.customize" in ui,
-            "Root must use Mochi's iOS look")
+    require(
+        "private val AppLook: MochiLook = MochiLooks.Ios.customize {" in ui and
+        re.search(
+            r"MochiTheme\(\s*look\s*=\s*AppLook,\s*isDark\s*=\s*isDark,\s*transition\s*=\s*themeReveal\s*\)",
+            ui,
+        ) is not None,
+        "Root must use Mochi's iOS look",
+    )
     require("lists = MochiListStyle.Grouped" in ui and "MochiTopBarStyle.GradientBlur" in ui,
             "iOS grouped list and floating navigation material are required")
     require("val Light = SszColors(" in palette and "val Dark = SszColors(" in palette and

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fast structural guard for the Samsung Smooth Zoom v0.5.6 source package."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,9 +46,19 @@ def main() -> int:
          'CubicBezierInverseSolver', 'ZoomSampleTimeline', 'ZoomSampleScheduleValidator')
     need("docs/CAMERA_16_17_UNIVERSAL_CUBIC_TESTING.md",
          'for every `16.*` build', '`17.5.*`', '79 source targets', 'runId')
-    need("app/src/main/java/dev/haris/smoothzoom/ui/SamsungSmoothZoomApp.kt",
+    ui_path = "app/src/main/java/dev/haris/smoothzoom/ui/SamsungSmoothZoomApp.kt"
+    ui_source = read(ui_path)
+    need(ui_path,
          'UNIVERSAL CUBIC · TESTING', 'CAMERA 15 · LOCKED',
-         'MochiTheme(look = look, isDark = isDark, transition = themeReveal)', 'MochiDialog(', 'MochiTabScaffold(', 'Curve Library')
+         'private val AppLook: MochiLook = MochiLooks.Ios.customize {',
+         'MochiDialog(', 'MochiTabScaffold(', 'Curve Library')
+    if not re.search(
+        r"MochiTheme\(\s*look\s*=\s*AppLook,\s*isDark\s*=\s*isDark,\s*transition\s*=\s*themeReveal\s*\)",
+        ui_source,
+    ):
+        raise AssertionError(
+            f"{ui_path}: required MochiTheme(look = AppLook, isDark = isDark, transition = themeReveal) call absent"
+        )
     need("app/src/main/java/dev/haris/smoothzoom/ui/MainActivity.kt",
          'setContent {', 'SamsungSmoothZoomApp(', 'MochiGraphicsLevel.Extra', 'Context.RECEIVER_EXPORTED')
     need("tools/verify-compatibility-core.sh", 'kotlinc', 'compatibility-core.jar')
