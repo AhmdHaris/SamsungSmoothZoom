@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")"
-VERSION="0.5.0"
+VERSION="0.5.6-material-container-delete-alert"
 DEBUG_APK="dist/SamsungSmoothZoom-v${VERSION}-debug.apk"
 RELEASE_APK="dist/SamsungSmoothZoom-v${VERSION}-release.apk"
 

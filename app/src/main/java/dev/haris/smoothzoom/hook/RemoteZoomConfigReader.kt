@@ -113,7 +113,8 @@ internal object RemoteZoomConfigReader {
                     "zoomOutDurationMs=${config.zoomOutDurationMs} zoomOutCurve=${config.zoomOutCurve.name} " +
                     "zoomOutBezier=${fmt(config.zoomOutX1)},${fmt(config.zoomOutY1)},${fmt(config.zoomOutX2)},${fmt(config.zoomOutY2)} " +
                     "sampleIntervalMs=${config.sampleIntervalMs} customEngineEnabled=${config.customEngineEnabled} " +
-                    "lensDurationMs=${config.lensSwitchDurationMs} lensCurve=${config.lensSwitchCurve.name}"
+                    "lensDurationMs=${config.lensSwitchDurationMs} lensCurve=${config.lensSwitchCurve.name} " +
+                    "camera17LensTransitionCurveEnabled=${config.camera17.lensTransitionCurveEnabled}"
             )
         } catch (t: Throwable) {
             TraceLog.e("CONFIG_BRIDGE", "state=invalid_config source=$source error=${t.javaClass.simpleName}:${t.message}", t)

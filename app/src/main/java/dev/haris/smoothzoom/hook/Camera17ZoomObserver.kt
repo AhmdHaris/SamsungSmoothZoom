@@ -34,25 +34,30 @@ internal object Camera17ZoomObserver {
         val id: String,
         val owner: String,
         val methodName: String,
-        val parameterTypes: List<Class<*>>
+        val parameterTypeNames: List<String>
     )
 
-    fun install(module: XposedModule, classLoader: ClassLoader): HookInstallationSummary {
-        val targets = buildTargets(classLoader)
+    fun install(
+        module: XposedModule,
+        classLoader: ClassLoader,
+        targetVersionName: String = CameraVersionProfile.CAMERA_17.versionName
+    ): HookInstallationSummary {
+        val targets = buildTargets()
         var installed = 0
         var skipped = 0
         var failures = 0
 
         TraceLog.i(
             "CAMERA17_OBSERVER",
-            "install_begin version=${CameraVersionProfile.CAMERA_17.versionName} targets=${targets.size} " +
-                "classLoader=${classLoader.javaClass.name}"
+            "install_begin targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+                "targets=${targets.size} mode=READ_ONLY classLoader=${classLoader.javaClass.name}"
         )
 
         targets.forEach { target ->
             try {
                 val owner = Class.forName(target.owner, false, classLoader)
-                val method = owner.getDeclaredMethod(target.methodName, *target.parameterTypes.toTypedArray())
+                val parameterTypes = target.parameterTypeNames.map { resolveType(it, classLoader) }.toTypedArray()
+                val method = owner.getDeclaredMethod(target.methodName, *parameterTypes)
                 register(module, target, method)
                 installed++
             } catch (missing: ClassNotFoundException) {
@@ -76,7 +81,8 @@ internal object Camera17ZoomObserver {
 
         TraceLog.i(
             "CAMERA17_OBSERVER",
-            "install_complete installed=$installed skipped=$skipped total=${targets.size} failures=$failures mode=READ_ONLY"
+            "install_complete targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+                "installed=$installed skipped=$skipped total=${targets.size} failures=$failures mode=READ_ONLY"
         )
         return HookInstallationSummary(
             installed = installed,
@@ -86,49 +92,50 @@ internal object Camera17ZoomObserver {
         )
     }
 
-    private fun buildTargets(classLoader: ClassLoader): List<Target> {
-        val settingEnum = Class.forName(SETTING_ENUM, false, classLoader)
-        val cameraTargetEnum = Class.forName(CAMERA_TARGET_ENUM, false, classLoader)
-        val makerSettings = Class.forName(MAKER_SETTINGS, false, classLoader)
-
-        return listOf(
+    private fun buildTargets(): List<Target> = listOf(
             Target(
                 id = "camera17.zoom.setting.callback",
                 owner = ZOOM_CONTROLLER,
                 methodName = "v",
-                parameterTypes = listOf(settingEnum, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
+                parameterTypeNames = listOf(SETTING_ENUM, "int", "int")
             ),
             Target(
                 id = "camera17.zoom.jump.target",
                 owner = ZOOM_CONTROLLER,
                 methodName = "e",
-                parameterTypes = listOf(Float::class.javaPrimitiveType!!)
+                parameterTypeNames = listOf("float")
             ),
             Target(
                 id = "camera17.zoom.apply.callback",
                 owner = ZOOM_APPLY_CALLBACK,
                 methodName = "a",
-                parameterTypes = listOf(makerSettings)
+                parameterTypeNames = listOf(MAKER_SETTINGS)
             ),
             Target(
                 id = "camera17.engine.queue.public.setting",
                 owner = COMMON_ENGINE,
                 methodName = "c",
-                parameterTypes = listOf(CaptureRequest.Key::class.java, Any::class.java)
+                parameterTypeNames = listOf("android.hardware.camera2.CaptureRequest\$Key", "java.lang.Object")
             ),
             Target(
                 id = "camera17.maker.public.setting",
                 owner = MAKER_SETTINGS,
                 methodName = "c",
-                parameterTypes = listOf(CaptureRequest.Key::class.java, Any::class.java)
+                parameterTypeNames = listOf("android.hardware.camera2.CaptureRequest\$Key", "java.lang.Object")
             ),
             Target(
                 id = "camera17.maker.connect.begin",
                 owner = COMMON_ENGINE,
                 methodName = "i",
-                parameterTypes = listOf(cameraTargetEnum)
+                parameterTypeNames = listOf(CAMERA_TARGET_ENUM)
             )
         )
+
+    private fun resolveType(name: String, classLoader: ClassLoader): Class<*> = when (name) {
+        "int" -> Int::class.javaPrimitiveType!!
+        "float" -> Float::class.javaPrimitiveType!!
+        "boolean" -> Boolean::class.javaPrimitiveType!!
+        else -> Class.forName(name, false, classLoader)
     }
 
     private fun register(module: XposedModule, target: Target, method: Method) {

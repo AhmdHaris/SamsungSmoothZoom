@@ -1,3 +1,6 @@
+> **HISTORICAL SOURCE WARNING — DO NOT USE AS A CAMERA 17 HOOK CONTRACT**
+> This document records reverse engineering from the older Camera 16.0.00.74-era artifact and its SM-G780G/One UI 8 context. It is retained only as historical research. The user-supplied Samsung Camera 17.0.00.43 DEX does **not** contain the `PreviewAnimationLayerView.startSeamlessLensChangingAnimation()` method or `mSeamlessAnimator` field described below. Those details must not be used to target Camera 17. For the current Camera 17.0.00.43 findings, use [`CAMERA17-0.00.43-DEX-AUDIT.md`](CAMERA17-0.00.43-DEX-AUDIT.md) and [`LENS-SWITCH-ANIMATION-EXPERIMENT-0.1.1.md`](LENS-SWITCH-ANIMATION-EXPERIMENT-0.1.1.md).
+
 # Physical Lens-Switch Implementation Plan (baseline retained in v0.3.4)
 
 ## Observed native route

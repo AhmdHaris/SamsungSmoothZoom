@@ -4,6 +4,7 @@ import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.os.Looper
 import dev.haris.smoothzoom.config.AppConfig
+import dev.haris.smoothzoom.config.Camera17ZoomProfile
 import dev.haris.smoothzoom.engine.Camera17ZoomLevelSchedule
 import dev.haris.smoothzoom.engine.UniversalCubicZoomEngine
 import dev.haris.smoothzoom.log.TraceLog
@@ -18,7 +19,9 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Device-independent Bézier engine connected to the verified Samsung Camera 17.0.00.43 zoom path.
+ * Universal Cubic Bézier engine using the Camera 17.0.00.43 zoom path as its Samsung reference.
+ * Camera 16.x and Camera 17.x (except 17.5.x) all attempt this guarded reference adapter in the
+ * shared TESTING lane. Family classification never bypasses the runtime DEX contract.
  *
  * V5 corrects the V4 lookup assumption. ZoomView.H2 first builds a range-derived fallback list by
  * calling w9.c.a(...), then performs LinkedHashMap.getOrDefault(exactFromToKey, rangeList). A
@@ -55,9 +58,12 @@ internal object Camera17CubicCurveHook {
         val fromLevel: Int,
         val toLevel: Int,
         val category: String,
+        val lensSelectionCommand: String?,
+        val lensSelectionAgeMs: Long?,
         val config: AppConfig?,
         val exactKey: String,
         val mainThread: Boolean,
+        val forceEnabledForTesting: Boolean,
         var replacementList: ArrayList<Any>? = null,
         var quantizedSamples: List<Camera17ZoomLevelSchedule.QuantizedSample>? = null,
         var mapOverride: TemporaryLinkedHashMapOverride<String, Any?>? = null,
@@ -94,7 +100,12 @@ internal object Camera17CubicCurveHook {
     private val runnerRegistry = IdentityHashMap<ArrayList<Any>, RunnerSchedule>()
     private val runnerRegistryOrder = ArrayDeque<ArrayList<Any>>()
 
-    fun install(module: XposedModule, classLoader: ClassLoader): HookInstallationSummary {
+    fun install(
+        module: XposedModule,
+        classLoader: ClassLoader,
+        targetVersionName: String = CameraVersionProfile.CAMERA_17.versionName,
+        adapterMode: String = "VERIFIED_CAMERA17"
+    ): HookInstallationSummary {
         val viewClass: Class<*>
         val curveClass: Class<*>
         val sampleClass: Class<*>
@@ -104,12 +115,17 @@ internal object Camera17CubicCurveHook {
         val fallbackInterpolatorMethod: Method
         val runnerMethod: Method
         val x2Method: Method
+        var runtimeContractValidated = false
+        // The Camera 16/17 family test lane is explicitly user-authorized to attempt Cubic.
+        // Activation is independent from the saved opt-in, which remains untouched.
+        val forceEnabledForTesting = adapterMode == "UNIVERSAL_CUBIC_TESTING"
         try {
             viewClass = Class.forName(ZOOM_VIEW, false, classLoader)
             curveClass = Class.forName(CURVE_DATA, false, classLoader)
             sampleClass = Class.forName(SAMPLE, false, classLoader)
             runnerClass = Class.forName(SAMPLE_RUNNER, false, classLoader)
             verifyRuntimeContract(viewClass, curveClass, sampleClass, runnerClass, classLoader)
+            runtimeContractValidated = true
 
             transitionMethod = viewClass.getDeclaredMethod(
                 "H2", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
@@ -128,7 +144,13 @@ internal object Camera17CubicCurveHook {
             require(runnerMethod.returnType == Void.TYPE)
             require(Runnable::class.java.isAssignableFrom(runnerClass))
         } catch (error: Throwable) {
-            TraceLog.e(TAG, "contract_rejected reason=${error.javaClass.simpleName}:${error.message} fail_open=true", error)
+            TraceLog.e(
+                TAG,
+                "contract_rejected targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+                    "adapterMode=$adapterMode autoEnabledForTesting=$forceEnabledForTesting " +
+                    "reason=${error.javaClass.simpleName}:${error.message} fail_open=true native_curve_untouched=true",
+                error
+            )
             return HookInstallationSummary(0, 4, 4, 4)
         }
 
@@ -147,7 +169,7 @@ internal object Camera17CubicCurveHook {
                     val from = (args.getOrNull(0) as? Number)?.toInt()
                     val to = (args.getOrNull(1) as? Number)?.toInt()
                     val context = if (from != null && to != null) {
-                        buildContext(chain.thisObject, from, to)
+                        buildContext(chain.thisObject, from, to, forceEnabledForTesting)
                     } else null
                     if (context != null) contextStack.get().addLast(context)
 
@@ -169,14 +191,18 @@ internal object Camera17CubicCurveHook {
                             if (!completed || context.fallbackAnimatorApplied || !context.mapOverridePrepared) {
                                 context.replacementList?.let(::removeRunnerSchedule)
                             }
-                            if (completed && context.config?.camera17?.enabled == true &&
+                            if (completed && isEngineEnabled(context) &&
                                 context.replacementList != null && !context.mapOverridePrepared &&
                                 !context.fallbackAnimatorApplied && context.gateReason == null) {
                                 context.gateReason = "sample_path_not_intercepted_and_fallback_not_applied"
                             }
                             TraceLog.i(TAG, "transition_summary id=${context.transitionId} " +
                                 "from=${context.fromLevel} to=${context.toLevel} category=${context.category} " +
-                                "enabled=${context.config?.camera17?.enabled ?: false} " +
+                                "lensSelectCommand=${context.lensSelectionCommand ?: "none"} " +
+                                "lensSelectAgeMs=${context.lensSelectionAgeMs ?: -1L} " +
+                                "profileKind=${profileKind(context)} " +
+                                "enabled=${isEngineEnabled(context)} savedEnabled=${context.config?.camera17?.enabled ?: false} " +
+                                "forcedTestEnable=${context.forceEnabledForTesting} " +
                                 "mapOverride=${context.mapOverridePrepared} " +
                                 "deferred=${context.mapOverrideDeferred} " +
                                 "selectedRangeKey=${context.selectedRangeKey ?: "none"} " +
@@ -248,21 +274,22 @@ internal object Camera17CubicCurveHook {
                     val result = chain.proceed()
                     runCatching {
                         val context = contextStack.get().lastOrNull() ?: return@runCatching
-                        if (context.category == "FOV" || context.category == "unknown") return@runCatching
+                        val config = context.config ?: return@runCatching
+                        val lensSwitchProfile = isLensSwitchProfile(context, config)
+                        if ((context.category == "FOV" && !lensSwitchProfile) || context.category == "unknown") return@runCatching
                         if (!context.mainThread) {
                             TraceLog.i(TAG, "fallback_skipped id=${context.transitionId} reason=not_main_thread")
                             return@runCatching
                         }
                         if (context.fromLevel <= 0 || context.toLevel <= 0 || context.fromLevel == context.toLevel) return@runCatching
-                        val config = context.config ?: return@runCatching
-                        if (!config.camera17.enabled) return@runCatching
+                        if (!isEngineEnabled(context)) return@runCatching
                         val animator = chain.args.getOrNull(4) as? ValueAnimator ?: return@runCatching
                         if (readField(context.zoomView, "w") !== animator) {
                             TraceLog.i(TAG, "fallback_skipped id=${context.transitionId} reason=animator_identity_mismatch")
                             return@runCatching
                         }
-                        val zoomIn = context.toLevel > context.fromLevel
-                        val points = if (zoomIn) config.camera17.zoomIn.bezier else config.camera17.zoomOut.bezier
+                        val profile = selectProfile(context, config)
+                        val points = profile.bezier
                         val start = context.fromLevel / 1000f
                         val end = context.toLevel / 1000f
                         val mapper = UniversalCubicZoomEngine.createLinearRatioMapper(start, end, points)
@@ -270,7 +297,7 @@ internal object Camera17CubicCurveHook {
                         context.fallbackAnimatorApplied = true
                         context.replacementList?.let(::removeRunnerSchedule)
                         TraceLog.i(TAG, "fallback_interpolator=applied id=${context.transitionId} from=${context.fromLevel} to=${context.toLevel} " +
-                            "space=log_ratio durationMutation=false samsungSetsDurationAfterInterpolator=true " +
+                            "profileKind=${profileKind(context)} space=log_ratio durationMutation=false samsungSetsDurationAfterInterpolator=true " +
                             "bezier=${fmt(points.x1)},${fmt(points.y1)},${fmt(points.x2)},${fmt(points.y2)}")
                     }.onFailure {
                         TraceLog.w(TAG, "fallback_interpolator_failed reason=${it.javaClass.simpleName}:${it.message} fail_open=true")
@@ -305,7 +332,10 @@ internal object Camera17CubicCurveHook {
         }
 
         TraceLog.i(TAG, "install_complete installed=$installed skipped=$skipped total=4 failures=$failures " +
-            "cameraVersion=17.0.00.43 mode=CAMERA17_EXACT_KEY_CUBIC universalMath=true runnerObserver=true")
+            "targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+            "adapterMode=$adapterMode autoEnabledForTesting=$forceEnabledForTesting " +
+            "universalMath=true runnerObserver=true contractValidated=$runtimeContractValidated " +
+            "hooksInstalled=$installed failOpen=true")
         return HookInstallationSummary(installed, skipped, 4, failures)
     }
 
@@ -343,7 +373,32 @@ internal object Camera17CubicCurveHook {
         require(makerCapability.getDeclaredMethod("z").returnType == Boolean::class.javaPrimitiveType)
     }
 
-    private fun buildContext(view: Any?, from: Int, to: Int): Context? {
+    private fun isEngineEnabled(context: Context): Boolean =
+        context.forceEnabledForTesting || context.config?.camera17?.enabled == true
+
+    private fun selectedProfile(context: Context, config: AppConfig): Camera17CurveProfileSelector.Selection =
+        Camera17CurveProfileSelector.select(
+            fromLevel = context.fromLevel,
+            toLevel = context.toLevel,
+            lensSelectionCommand = context.lensSelectionCommand,
+            config = config
+        )
+
+    private fun isLensSwitchProfile(context: Context, config: AppConfig): Boolean =
+        selectedProfile(context, config).kind == Camera17CurveProfileSelector.KIND_LENS_SWITCH
+
+    private fun selectProfile(context: Context, config: AppConfig): Camera17ZoomProfile =
+        selectedProfile(context, config).profile
+
+    private fun profileKind(context: Context): String =
+        context.config?.let { selectedProfile(context, it).kind } ?: "config_unavailable"
+
+    private fun buildContext(
+        view: Any?,
+        from: Int,
+        to: Int,
+        forceEnabledForTesting: Boolean
+    ): Context? {
         if (view == null) return null
         return runCatching {
             val category = (readField(view, "f") as? Enum<*>)?.name ?: "unknown"
@@ -359,9 +414,12 @@ internal object Camera17CubicCurveHook {
                 fromLevel = from,
                 toLevel = to,
                 category = category,
+                lensSelectionCommand = Camera17LensSelectionObserver.currentCommandId(),
+                lensSelectionAgeMs = Camera17LensSelectionObserver.currentAgeMs(),
                 config = RemoteZoomConfigReader.currentSnapshot()?.config,
                 exactKey = "${from}_${to}",
-                mainThread = Looper.myLooper() === Looper.getMainLooper()
+                mainThread = Looper.myLooper() === Looper.getMainLooper(),
+                forceEnabledForTesting = forceEnabledForTesting
             )
         }.getOrElse {
             TraceLog.w(TAG, "context_unavailable reason=${it.javaClass.simpleName}:${it.message} fail_open=true")
@@ -372,16 +430,20 @@ internal object Camera17CubicCurveHook {
     private fun prepareSchedule(context: Context, x2Method: Method, sampleClass: Class<*>) {
         val activeConfig = context.config
         if (activeConfig != null) {
-            TraceLog.i(TAG, "config_snapshot id=${context.transitionId} enabled=${activeConfig.camera17.enabled} " +
+            TraceLog.i(TAG, "config_snapshot id=${context.transitionId} enabled=${isEngineEnabled(context)} " +
+                "savedEnabled=${activeConfig.camera17.enabled} forcedTestEnable=${context.forceEnabledForTesting} " +
                 "sampleIntervalMs=${activeConfig.camera17.sampleIntervalMs} " +
                 "zoomInDurationMs=${activeConfig.camera17.zoomIn.durationMs} zoomInCurve=${activeConfig.camera17.zoomIn.curve.name} " +
                 "zoomInBezier=${fmt(activeConfig.camera17.zoomIn.bezier.x1)},${fmt(activeConfig.camera17.zoomIn.bezier.y1)},${fmt(activeConfig.camera17.zoomIn.bezier.x2)},${fmt(activeConfig.camera17.zoomIn.bezier.y2)} " +
                 "zoomOutDurationMs=${activeConfig.camera17.zoomOut.durationMs} zoomOutCurve=${activeConfig.camera17.zoomOut.curve.name} " +
-                "zoomOutBezier=${fmt(activeConfig.camera17.zoomOut.bezier.x1)},${fmt(activeConfig.camera17.zoomOut.bezier.y1)},${fmt(activeConfig.camera17.zoomOut.bezier.x2)},${fmt(activeConfig.camera17.zoomOut.bezier.y2)}")
+                "zoomOutBezier=${fmt(activeConfig.camera17.zoomOut.bezier.x1)},${fmt(activeConfig.camera17.zoomOut.bezier.y1)},${fmt(activeConfig.camera17.zoomOut.bezier.x2)},${fmt(activeConfig.camera17.zoomOut.bezier.y2)} " +
+                "lensTransitionCurveEnabled=${activeConfig.camera17.lensTransitionCurveEnabled} " +
+                "lensSwitchDurationMs=${activeConfig.lensSwitchDurationMs} lensSwitchCurve=${activeConfig.lensSwitchCurve.name} " +
+                "lensSwitchBezier=${fmt(activeConfig.lensX1)},${fmt(activeConfig.lensY1)},${fmt(activeConfig.lensX2)},${fmt(activeConfig.lensY2)}")
         }
         if (activeConfig == null) {
             context.gateReason = "config_unavailable"
-        } else if (!activeConfig.camera17.enabled) {
+        } else if (!isEngineEnabled(context)) {
             context.gateReason = "camera17_engine_disabled"
         } else if (context.category == "FOV") {
             context.gateReason = "fov_category"
@@ -404,7 +466,7 @@ internal object Camera17CubicCurveHook {
             return
         }
 
-        val profile = if (context.toLevel > context.fromLevel) activeConfig!!.camera17.zoomIn else activeConfig!!.camera17.zoomOut
+        val profile = selectProfile(context, activeConfig!!)
         val generated = runCatching {
             UniversalCubicZoomEngine.generate(
                 context.fromLevel / 1000f,
@@ -434,7 +496,9 @@ internal object Camera17CubicCurveHook {
         context.quantizedSamples = quantized
         TraceLog.i(TAG, "schedule_generated id=${context.transitionId} from=${context.fromLevel} to=${context.toLevel} " +
             "samples=${quantized.size} durationMs=${profile.durationMs} intervalMs=${activeConfig.camera17.sampleIntervalMs} " +
-            "profile=${profile.curve} space=log_ratio exactKey=${context.exactKey} " +
+            "profile=${profile.curve} profileKind=${profileKind(context)} lensSelectCommand=${context.lensSelectionCommand ?: "none"} " +
+            "lensSelectAgeMs=${context.lensSelectionAgeMs ?: -1L} " +
+            "space=log_ratio exactKey=${context.exactKey} " +
             "bezier=${fmt(profile.bezier.x1)},${fmt(profile.bezier.y1)},${fmt(profile.bezier.x2)},${fmt(profile.bezier.y2)}")
 
         val exactKeyExists = synchronized(context.curveMap) { context.curveMap.containsKey(context.exactKey) }

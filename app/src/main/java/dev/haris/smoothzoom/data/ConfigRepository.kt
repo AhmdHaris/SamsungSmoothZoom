@@ -30,6 +30,15 @@ class ConfigRepository(context: Context) {
         readProfiles().optJSONObject(name)?.let(AppConfig::fromJson)
     }.getOrNull()
 
+    /** Removes only the named snapshot. The currently applied config is stored separately. */
+    fun deleteProfile(name: String): Boolean {
+        val profiles = readProfiles()
+        if (!profiles.has(name)) return false
+        profiles.remove(name)
+        prefs.edit().putString(KEY_PROFILES, profiles.toString()).apply()
+        return true
+    }
+
     private fun readProfiles(): JSONObject = runCatching {
         JSONObject(prefs.getString(KEY_PROFILES, "{}") ?: "{}")
     }.getOrDefault(JSONObject())

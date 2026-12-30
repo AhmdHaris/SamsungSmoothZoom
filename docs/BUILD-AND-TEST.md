@@ -1,64 +1,58 @@
-# Build and Test — Samsung Smooth Zoom v0.5.0
+# Build and test · v0.5.6-material-container-delete-alert
 
-## Desktop requirements
+## Build environment
 
-- Windows, Linux, or macOS.
-- JDK 17 or newer; JDK 17 is the project baseline.
-- Android SDK Platform 37 Extension 1.
-- Node.js 20.19+ or 22.12+; a current supported Node release is recommended.
-- Internet access on the first build for Gradle/Maven/npm and the official Liquid Glass registry source.
+- JDK 17 or newer.
+- Android SDK Platform 37 Extension 1 and compatible Build Tools.
+- Android Gradle Plugin 9.4.1 with Gradle 9.8.1 Wrapper.
+- Compose compiler Gradle plugin 2.5.0. AGP 9 has built-in Kotlin support; do not apply `org.jetbrains.kotlin.android`.
+- Network access for first AndroidX/Mochi Maven dependency resolution.
+- Node.js, npm and Vite are not required.
+
+If the ZIP does not contain `gradle/wrapper/gradle-wrapper.jar`, run `tools/gradle-bootstrap.ps1` on Windows or `tools/gradle-bootstrap.sh` on macOS/Linux. The bootstrap script fetches the pinned wrapper JAR and verifies its SHA-256.
 
 ## Android Studio
 
-1. Extract the complete project folder.
-2. Open PowerShell in the extracted project root (the folder containing `settings.gradle.kts`).
-3. Run `.\gradlew.bat --version` once. The script downloads the small Wrapper JAR from an immutable Gradle source commit, verifies its SHA-256, and downloads the pinned Gradle 9.8.1 distribution with its own checksum. No manual JAR copying is needed.
-4. Open that same project root in Android Studio.
-5. Set Gradle JDK to JDK 17 or newer in Settings → Build, Execution, Deployment → Build Tools → Gradle.
-6. Install Android SDK Platform 37 Extension 1 if Android Studio reports it missing.
-7. Run Gradle Sync, then Build → Make Project or run `:app:assembleDebug`.
+1. Open the project directory containing `settings.gradle.kts`.
+2. Set Gradle JDK to 17 or newer.
+3. Install Android SDK Platform 37 Extension 1.
+4. Run Gradle Sync. The first sync resolves Mochi 0.8.5 and AndroidX Compose dependencies.
+5. Run `:app:testDebugUnitTest`.
+6. Run `:app:assembleDebug` to create the Debug APK.
 
-The Gradle `preBuild` task automatically installs the npm dependencies declared in package.json, fetches the official Liquid Glass registry block through `shadcn@4.24.1` when any required component source is absent, runs the React/TypeScript production build, and writes the WebView assets into `app/src/main/assets/liquidglass/`. APK packaging depends on that task and checks for `index.html`, bundled JavaScript and bundled CSS; it cannot silently produce an APK with the old setup-instruction placeholder. The registry is fetched on first build, so an internet connection is required. npm package versions are taken from the declared package.json semver ranges; this source ZIP does not include a generated npm lockfile.
+The source authoring process did not build an APK. No APK or private signing material is included.
 
-The first build needs Node.js and npm available on Android Studio's PATH. If Node was installed while Android Studio was already open, restart Android Studio so its Gradle process inherits the updated PATH.
+## UI verification on device
 
-**Preserving the V5.1 Liquid Glass baseline:** this source archive does not include the external `web-ui/src/components/liquid-glass/` folder. Before building, copy the complete folder from the known-good V5.1 working tree into the same location in this source. The Gradle task skips registry installation only when all required files are present. If the folder is absent or incomplete, the build fetches the live registry URL; that endpoint is not pinned to an immutable source commit in this project. The source also has no npm lockfile, so transitive npm versions are not fully locked. Do not distribute a final APK until the intended component snapshot and production UI bundle have been validated. See `V0.5.0-RELEASE-RESEARCH.md`.
+- Scroll Home, Zoom, Appearance and Data. Confirm the first card scrolls underneath the fixed app header and the Gradient Blur appears across the status-bar/header region, not over the first card's eyebrow label.
+- Switch between all four tabs several times. Confirm page positions are retained and the page transition is the Mochi spring transition rather than a direct content swap.
+- Switch Home → Zoom → Data, then press Android Back. Confirm it returns Data → Zoom → Home. Open a curve profile and press Back: it must close the profile first, then a second Back returns to the previous tab.
+- Perform the same sequence with the system predictive-back swipe on Android 13+. The committed gesture must invoke the same in-app back stack; when there is no app history, normal Activity finish is retained.
+- Confirm the curve detail uses Mochi's native back control rather than the old custom `‹ Curves` capsule.
+- Verify Mochi graphics initializes to `Extra` and watch GPU load, display refresh, temperature, and battery draw. `Extra` is intentionally the highest graphics profile and costs more power. Confirm `forceGlsl=false`, `glslEnabled=true`, and `legacyFullLiquidGlass=true`; these are separate controls, not contradictory settings.
+- Check Light, Dark and System theme modes. Confirm the fixed iOS-inspired palette remains independent of wallpaper changes and the Dark canvas is pure black by default.
+- Check that no wallpaper/gradient/photo is drawn behind the page. Content sections should be solid grouped cards; glass is limited to floating chrome/modal surfaces.
+- Open Zoom. Confirm the catalog contains Zoom In, Zoom Out and Lens Transition as three independent rows.
+- Open each profile. Verify graph, preset list, duration, Test Curve and Reset Profile are separated and do not overlap the bottom tab bar.
+- Drag P1 and P2. Invalid/non-monotone points must be rejected. The preview marker must follow the shared runtime solver.
+- Check duration and sample interval sliders. They must be the original native Mochi slider, not the deleted custom optical glass thumb. On a changed sample interval, verify the alert copy, `Use Default` (16 ms), `Apply Change`, and Back/dismiss rollback.
+- Verify curve presets and Appearance mode use native radio selection, Lens Transition uses the native Mochi switch, and action buttons keep readable foreground colors in both themes.
+- Verify each Curve Profile card opens with the MaterialContainerTransform morph and returns to its own source card. Verify Android Back and predictive Back pop the open profile before previous-tab history. Verify Delete Saved Profile uses the destructive Mochi alert and removes only the stored snapshot. Verify Reset Profile uses the destructive Mochi alert while preserving theme preference and named profiles.
+- Watch scroll performance, frame pacing, GPU load, thermal rise and battery draw while the header Gradient Blur and Extra graphics level are active.
+- Confirm camera compatibility status and observer diagnostics on the intended Camera version. A source structural PASS is not proof of runtime method resolution.
 
-## Windows command-line build
-
-Run `BUILD-WINDOWS.bat` from the extracted project root. It checks Java, bootstraps/verifies the pinned Gradle Wrapper JAR if absent, runs unit tests, assembles Debug, and copies the APK to `dist/`. npm commands are launched with `npm.cmd`, so PowerShell's `npm.ps1` ExecutionPolicy is not involved.
-
-## Linux/macOS command-line build
+## Source-level checks run during preparation
 
 ```bash
-chmod +x gradlew build.sh tools/gradle-bootstrap.sh
-./build.sh
+python tools/verify-mochi-native-ui.py
+python tools/verify-family-testing-source.py
+python tools/verify-protected-baseline.py
+bash tools/verify-compatibility-core.sh
 ```
 
-## Output
+Those checks passed during source preparation. The actual Android Gradle build and physical-device UI validation remain separate and have not been claimed as completed.
 
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
 
-The helper Windows build script also copies this APK to `dist/`.
+### Predictive Back integration
 
-## UI architecture
-
-- The only launcher Activity is `ui.MainActivity`, a native Android host around a local-origin WebView.
-- React 19 renders the Liquid Glass UI as the app's main interface. It is not a separate preview screen.
-- The app uses AndroidX WebKit `WebViewAssetLoader` to serve packaged assets from the app's APK.
-- A restricted `SmoothZoomNative` JavaScript bridge delegates configuration, profiles, logs, camera status and root camera restart to Kotlin.
-- Miuix, Jetpack Compose UI, and Android Material 3 are not application UI dependencies.
-- The official Liquid Glass component files are installed as registry sources and left unmodified; app-specific layout and labels live outside those component files.
-
-## Target and scope
-
-- LSPosed target package: `com.sec.android.app.camera` only.
-- Camera 16 branch: exact inspected build `16.0.00.74`, retained as a separate legacy path.
-- Camera 17 branch: exact inspected build `17.0.00.43`; unverified builds fail closed.
-- App version: `0.5.0` / version code `17` / application ID `dev.haris.smoothzoom`.
-- Camera 16 and Camera 17 custom engines have independent settings. Both default OFF.
-- Camera 17's mathematical helper is `UniversalCubicBezier`; Camera 16's original `CubicBezier` helper is restored byte-for-byte from the FIX1 baseline.
-
-Run `python tools/verify-v0.5.0-release.py` from the project root for static source checks. A source validation pass is not the same as a completed Android Gradle build or a device runtime test. Report those results separately.
+The main application manifest explicitly sets `android:enableOnBackInvokedCallback="true"`. `MochiNavHost` owns the profile-detail route and its system predictive-Back preview/commit path. The app-level `BackHandler` for previous-tab history is enabled only when the profile route stack has no child; it handles the committed Back action. When no in-app history remains, normal Activity finish behavior is retained. Verify both paths on a supported Android version; this source package has not been device-tested.

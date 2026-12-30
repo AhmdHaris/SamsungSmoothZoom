@@ -103,7 +103,9 @@ internal object CameraProcessHeartbeat {
         this.installationSummary = summary
         this.runtimeMode = runtimeMode.takeIf {
             it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA16_ENGINE ||
-                it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER
+                it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER ||
+                it == CameraProcessStatusContract.RUNTIME_MODE_UNIVERSAL_CUBIC_TESTING ||
+                it == CameraProcessStatusContract.RUNTIME_MODE_OBSERVER_ONLY
         } ?: CameraProcessStatusContract.RUNTIME_MODE_UNKNOWN
         configured = true
         startWorkerIfReady()

@@ -1,0 +1,54 @@
+Samsung Smooth Zoom v0.5.3 camera-source integrity comparison
+
+Baseline: v0.5.2-curve-catalog source archive (unaltered).
+Target: v0.5.3-ios-reveal-progressive-ui.
+Scope: all Kotlin files under hook/, engine/, and lens/.
+
+PASS 480e768497772655305aeacaee3aeda6ece2a040e62310843ffcb785270e3b48  app/src/main/java/dev/haris/smoothzoom/engine/Camera17ZoomLevelSchedule.kt
+PASS 620a1b9106b09344871e3511f4dce7dfeea9dbb1912d43a979fe361352834804  app/src/main/java/dev/haris/smoothzoom/engine/CustomZoomCurveInjector.kt
+PASS 439c013df43a17a46f72e01912796eb6040dff894ce0f53cefa12be004768fe9  app/src/main/java/dev/haris/smoothzoom/engine/LogZoomTrajectory.kt
+PASS afd53fed905b9f8d57bb8ac262e59e2ac94bb87bd04875ce66ce0cd9e6672164  app/src/main/java/dev/haris/smoothzoom/engine/UniversalCubicZoomEngine.kt
+PASS 3b4f29d7d1c1df64822ad6caa14332573a0f4f10bc5213007284e274bbbf2985  app/src/main/java/dev/haris/smoothzoom/engine/ZoomCurveSampleGenerator.kt
+PASS bac8600322a49fc9c911b25c21f833d842c19dbeb4a6c4e1bb4814ecc7d19058  app/src/main/java/dev/haris/smoothzoom/engine/ZoomSampleScheduleValidator.kt
+PASS fa32d37acbc133c058c1af6ac344318a54773ddb0bbe9796724aab4d9e98975a  app/src/main/java/dev/haris/smoothzoom/engine/ZoomSampleTimeline.kt
+PASS bed2c678d1edb8c2a409ef6f61db1849a1cf0a2b804beca9e5b5acf6c9edbed4  app/src/main/java/dev/haris/smoothzoom/hook/Camera17CubicCurveHook.kt
+PASS a11cbcc6015c96a0fde78c02f59f934abf15e1996ebce4d8d73370f4d39de886  app/src/main/java/dev/haris/smoothzoom/hook/Camera17CurveProfileSelector.kt
+PASS 3f6a52baa51539ba0c9987f1b5d2dc9b937082a79925a3277fbba58d3fb918dd  app/src/main/java/dev/haris/smoothzoom/hook/Camera17LensSelectionObserver.kt
+PASS 19eab89d5c62b7f529ba9d8f12ea5ec04abb87574ffbea0e4bb0eb081b1b7c2d  app/src/main/java/dev/haris/smoothzoom/hook/Camera17RangeKey.kt
+PASS 6138fad8f39844c48fb0c0fb3dc3842b22468b0c92f6d5233da77acb010c996f  app/src/main/java/dev/haris/smoothzoom/hook/Camera17TransitionObserver.kt
+PASS 04efb3629aac1a8824058a4328341c74412be7eefd28d62725b4291e25ee090a  app/src/main/java/dev/haris/smoothzoom/hook/Camera17ZoomObserver.kt
+PASS a1358f8286e6251d9b5a246d32d87ee86df5b8df908d324ea2a62aa0a941ac81  app/src/main/java/dev/haris/smoothzoom/hook/Camera17ZoomTransitionCorrelator.kt
+PASS ea69b9a33f59e7d697ade04c4062d35d9cc1b60b5a1f943f5f60bf689a8e2f12  app/src/main/java/dev/haris/smoothzoom/hook/Camera2MetadataObserver.kt
+PASS df8ca61060354a2bc004151eafda1796518dab6e037980858fa4f00292f9eb08  app/src/main/java/dev/haris/smoothzoom/hook/CameraCompatibilityPolicy.kt
+PASS ba2d0e053e8e5792b827c660ea7cd9aef828640d5d44b3e89ef21d9b535cd9e4  app/src/main/java/dev/haris/smoothzoom/hook/CameraHookInstaller.kt
+PASS 4c8cd44681caccb9c1617b93a3220b94d774192a06bc5ecb2b05e5c6a1d11ab0  app/src/main/java/dev/haris/smoothzoom/hook/CameraProcessHeartbeat.kt
+PASS 9d6453197288b77583cbbbb0c7b7a36284569aae310520144e16ae38f01f5753  app/src/main/java/dev/haris/smoothzoom/hook/CameraVersionProfile.kt
+PASS 849ce56da3c4856ea3ebd4eb692cc696e0ef7b6dbfb0e46c02d6259fb968f9d2  app/src/main/java/dev/haris/smoothzoom/hook/CameraVersionRouter.kt
+PASS aac004125909d9cfe9f461bcaa5023c518962fca8408cc9a91587100e659416c  app/src/main/java/dev/haris/smoothzoom/hook/CameraZoomPayloadTrace.kt
+PASS 1496c7143d2b8f3a4ec078ec085814f75acc61b0d398bc6fe1414e019a272b2b  app/src/main/java/dev/haris/smoothzoom/hook/ChoreographerMethodResolver.kt
+PASS 13e9edeb2ed2c096b94f31f9abf33338cff946993d02ddae5c02fb3d0b2ebc2f  app/src/main/java/dev/haris/smoothzoom/hook/ChoreographerObserver.kt
+PASS ec7da427c822582e9fc2299f3f3a3b7cf1e738f67386484631cb7282cb95c65b  app/src/main/java/dev/haris/smoothzoom/hook/CustomZoomEligibility.kt
+PASS 9f175de927634c5001c4dbbef243c1874d12fcdf41639ea8dd31977f02bc4c66  app/src/main/java/dev/haris/smoothzoom/hook/CustomZoomEngineContext.kt
+PASS a04200ef1c2950d60fa6b39fb9a93f8bd3f6746acf670aa525f174777fd37328  app/src/main/java/dev/haris/smoothzoom/hook/FrameContinuityTracker.kt
+PASS d616c9b9109807d6926c8c0128e7ea21175628f8e8209f728d63382f1446f0c3  app/src/main/java/dev/haris/smoothzoom/hook/FrameTimingClassifier.kt
+PASS 1263859c9b7a8a370b1e46db05f2cfe4a8e3f86235460d44678c3f2d0af62d3c  app/src/main/java/dev/haris/smoothzoom/hook/HookTargets.kt
+PASS f6f99063e5fda06942a7eea73695cd916840ebd695b7c770b7b4ca138b053836  app/src/main/java/dev/haris/smoothzoom/hook/PreviewSurfaceObserver.kt
+PASS 7f713e9a053160f35432048e4d4db3cf7c8917fece20c7da21ac88ffc75777c2  app/src/main/java/dev/haris/smoothzoom/hook/RemoteZoomConfigReader.kt
+PASS 29f0e967f0b6f84745517438b49abc0b7724a236c5b590e213061b41962260cf  app/src/main/java/dev/haris/smoothzoom/hook/SurfaceJankSample.kt
+PASS d5182254f944a670b3dd814ee8ab1a6c04c256553e35689f1f6a2740e1ccc5cd  app/src/main/java/dev/haris/smoothzoom/hook/SurfaceViewJankObserver.kt
+PASS d0b36f63eb804ec7e9d23a66659e44caa489d541a6f555edee18b7790f37ba76  app/src/main/java/dev/haris/smoothzoom/hook/TemporaryLinkedHashMapOverride.kt
+PASS de3d37413f85cedff8e85633838e873de33ed39007b8d08f648a345b0a9c2e80  app/src/main/java/dev/haris/smoothzoom/hook/TransitionLatencyAnalyzer.kt
+PASS c58f4acb410c35c856743cb83566250971f1ae8b58cbea3539ebcdca8784154b  app/src/main/java/dev/haris/smoothzoom/hook/VsyncIntervalClassifier.kt
+PASS ed4afa0d2b6c08f06ad2ce5cb9414e405937a623518cae94c6b3cc187780ca9e  app/src/main/java/dev/haris/smoothzoom/hook/ZoomCurveTrace.kt
+PASS 83d191d578ebe96f480509ba16d90d697181a05c76b66c077b411abe9b6f4210  app/src/main/java/dev/haris/smoothzoom/lens/LensDiscovery.kt
+PASS 5de1b29129f9c5b94179f7bb8d65c3bb9043252f7d16b9ff0d3c1434eba44daa  app/src/main/java/dev/haris/smoothzoom/lens/LensFrameAnalyzer.kt
+PASS d3d6f837253a0f43f8ee75c952895cc88aa598a8320ba258f24bde74c4ebcf2b  app/src/main/java/dev/haris/smoothzoom/lens/LensHandoffPlanner.kt
+PASS 64a858baa478feccd98333d6fc1cb3a3d10a449fd8a3ca9a3e1467ab616f20af  app/src/main/java/dev/haris/smoothzoom/lens/LensModels.kt
+PASS 869825e0c6325efb8bfb7b8c2e76e95d7f7a8e3343334e02bf61f53422ca4af6  app/src/main/java/dev/haris/smoothzoom/lens/LensObservationResolver.kt
+PASS c8abcaaea73803089e0589cda73264c57947abc00f46c59b024a7c2f402a1016  app/src/main/java/dev/haris/smoothzoom/lens/LensSwitchMath.kt
+PASS ca6c1d1539210be9d0bd19a1a33fcca69a5555dcda2d3b05aea427d6ccab6ce1  app/src/main/java/dev/haris/smoothzoom/lens/LensSwitchTracker.kt
+PASS a80cb62562431a4398b933730267d3cfcc1d0961d879c931e88bae3cc39bd840  app/src/main/java/dev/haris/smoothzoom/lens/QuinticHermite.kt
+PASS fa8aa165986ea13112834e2d8e1c4e970b36e203e62351fa74bd1e16f9efc82c  app/src/main/java/dev/haris/smoothzoom/lens/android/Camera2LensResultAdapter.kt
+PASS 313ed07eed46b4f2215b250875efa6ee7e4323c56c287efbd6dde75ec9c42b88  app/src/main/java/dev/haris/smoothzoom/lens/android/Camera2LensTopologyReader.kt
+
+TOTAL: 46 files compared; 46 byte-identical; 0 changed.

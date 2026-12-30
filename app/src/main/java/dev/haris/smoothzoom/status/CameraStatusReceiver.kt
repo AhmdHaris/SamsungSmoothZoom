@@ -46,7 +46,8 @@ class CameraStatusReceiver(private val onHeartbeatAccepted: (() -> Unit)? = null
             ?.takeIf {
                 it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA16_ENGINE ||
                     it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_ADAPTIVE ||
-                    it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER_LEGACY
+                    it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER_LEGACY ||
+                    it == CameraProcessStatusContract.RUNTIME_MODE_UNIVERSAL_CUBIC_TESTING
             } ?: CameraProcessStatusContract.RUNTIME_MODE_UNKNOWN
 
         context.getSharedPreferences(CameraProcessStatusContract.PREFS_NAME, Context.MODE_PRIVATE)

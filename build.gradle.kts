@@ -2,6 +2,9 @@ import org.gradle.api.tasks.wrapper.Wrapper
 
 plugins {
     id("com.android.application") version "9.4.1" apply false
+    // Compose compiler plugin follows the Kotlin compiler version. AGP 9 supplies built-in Kotlin;
+    // do not add org.jetbrains.kotlin.android alongside it.
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
 }
 
 tasks.named<Wrapper>("wrapper") {

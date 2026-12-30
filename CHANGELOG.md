@@ -1,5 +1,144 @@
 # Changelog
 
+## v0.5.6-material-container-delete-alert
+
+- Replaced the profile editor's local `AnimatedContent` slide/fade with Mochi 0.8.5 `MochiNavHost` navigation. Each Zoom In, Zoom Out, and Lens Transition catalog card registers a stable `mochiNavSource` key and opens its editor with `MochiPageTransition.MaterialContainerTransform` (`push(route, transition, from = key)`). The reverse morph returns to the originating card.
+- Unified profile detail navigation and Android system Back/predictive Back in the app-level `MochiNavigator`. The existing previous-tab history handler runs only after the profile route has been popped; the shared app header remains part of the root route during the card morph.
+- Replaced the custom saved-profile delete window with Mochi's native iOS `MochiDialog` alert. Cancel dismisses without mutation; Delete uses `MochiDialogActionRole.Destructive` and removes only the saved snapshot, leaving the active configuration unchanged.
+- Replaced the custom Reset Tuning panel with a native Mochi destructive alert. The Zoom screen action is now labelled `Reset Profile`; the alert clearly states that tuning returns to shipped defaults while theme preference and separately saved named profiles remain untouched.
+- Bumped app/module metadata to versionCode 29 / `0.5.6-material-container-delete-alert`.
+- Direct v0.5.5-to-v0.5.6 comparison: all 46 Kotlin files under `hook/`, `engine/`, and `lens/` remain byte-identical (see `docs/PROTECTED-CAMERA-SOURCE-DIFF-v0.5.6.txt`).
+- Mochi 0.8.5 navigation/dialog API signatures were checked against the pinned upstream tag. Android Gradle/Compose compilation and physical-device rendering were not run in this environment; no APK is included.
+
+## v0.5.5-ios-controls-sample-warning
+
+- Replaced Foundation `BasicText` inside shared Mochi action buttons with Mochi `Text`, so button labels inherit the active iOS Light/Dark foreground color instead of rendering black on dark tonal surfaces.
+- Replaced hand-drawn curve preset circles/checkmarks with native `MochiRadioButton` controls and proper radio-group semantics; Appearance mode now uses the same iOS radio selection treatment.
+- Kept Lens Transition on native `MochiSwitch` inside `MochiListRow`.
+- Added a native Mochi iOS alert before committing a changed sample interval. The alert explains that users unsure of the setting should keep the default `16 ms`; the user can restore that default, apply the selected value, or dismiss and discard the uncommitted change.
+- Re-verified and retained the renderer policy: `MochiGraphicsLevel.Extra`; `forceGlsl=false`; `glslEnabled=true` for the supported fallback path; `legacyFullLiquidGlass=true` for GLES refraction on supported Android 10–12 devices; and `pureBlackDark=true` for the dark appearance.
+- Updated app/module metadata to versionCode 28 / `0.5.5-ios-controls-sample-warning`.
+- Direct v0.5.4-to-v0.5.5 comparison: all 46 Kotlin files under `hook/`, `engine/`, and `lens/` are byte-identical (see `docs/PROTECTED-CAMERA-SOURCE-DIFF-v0.5.5.txt`).
+- Android Gradle/Compose compilation and physical-device rendering were not run in this environment; no APK is included.
+
+## v0.5.4-ui-navigation-refinement
+
+- Moved Gradient Blur to the actual fixed top header: each tab scrolls beneath it, and the same Mochi scroll progress drives the header fade and content blur.
+- Replaced manually swapped root-tab content with `MochiTabScaffold`, using Mochi's retained page state and spring-driven tab transitions.
+- Added a previous-tab history handler so Android Back and committed predictive-Back gestures return to the previous tab; Back from a curve detail returns to the Zoom list first.
+- Replaced the custom legacy-looking curve back capsule with Mochi's native `MochiBackButton`.
+- Added a directional spring transition when opening and closing a curve-profile detail.
+- Fixed the app's renderer default at `MochiGraphicsLevel.Extra`, the highest public Mochi graphics level.
+- Bumped app/module metadata to versionCode 27 / `0.5.4-ui-navigation-refinement`.
+- Camera hook, engine, lens and routing source remains protected and unchanged.
+
+
+## v0.5.3-ios-reveal-progressive-ui
+
+- Unified Light/Dark circular reveal with Mochi's shared theme transition controller; reveal starts at the root center.
+- Switched iOS top edge material to progressive Gradient Blur and enabled Mochi scroll-edge blur on scroll screens.
+- Moved Curve Test beside the Bézier graph, added Stop behavior, and retained the same mathematical evaluator for the moving marker.
+- Reduced the visible App Event Log viewport to four rows with internal scrolling; retained stored log/export behavior.
+- Added saved-profile deletion with confirmation; deleting a snapshot does not mutate the active configuration.
+- Kept all 46 hook/engine/lens Kotlin files byte-identical to v0.5.2.
+- Gradle compilation and device rendering remain unverified in this environment.
+
+
+## v0.5.2-curve-catalog (versionCode 25) — iOS curve catalog and Cubic core refactor
+
+- Replaced the crowded Curve editor with a profile catalog: Zoom In, Zoom Out, and Lens Transition now open focused detail screens with curve graph, presets, duration, preview, and per-profile reset.
+- Removed decorative wallpaper-style image/gradient backgrounds. The application canvas uses a fixed semantic iOS-inspired Light/Dark palette; content surfaces use solid grouped-list treatments.
+- Removed the experimental optical `SszLiquidGlassSlider` and its pointer math. Restored the original Mochi `MochiSlider` interaction for duration and sample-interval settings.
+- Refactored Universal Cubic into explicit polynomial, analytic monotonicity, safeguarded inverse solver, logarithmic zoom trajectory, deterministic sample timeline, and schedule-validator components while preserving the public facade used by the camera adapter.
+- Kept Mochi `0.8.5`, iOS-look floating navigation/modal chrome, and fixed `MochiGraphicsLevel.High`. No wallpaper-derived Monet palette is used by the application canvas.
+- Preserved the Camera 15 lock and Camera 16/17 family-testing policy. Camera hook targets, version router install bodies, Samsung observers, lens tracking, Camera 16 legacy injector, Camera 17 quantizer/map override, and runtime adapter call sites remain protected.
+- Updated app/module metadata and Linux/Windows build output names to `0.5.2-curve-catalog` (`versionCode=25`).
+- APK is not included. Full Android Gradle/Compose compilation and physical-device rendering remain unverified in this source-only handoff.
+
+### Validation boundary
+
+- Native UI and family-policy structural verifiers: **PASS**.
+- Protected baseline verifier: **PASS** for 11 protected files and the Camera 16/17 installer/runtime-contract bodies.
+- Pure Kotlin compatibility/math harness: **40,004** independent Bézier comparisons and **30,015** sample-list/ValueAnimator parity comparisons passed; routing, parser, trajectory, quantization, and sample-schedule checks passed.
+- These checks do not replace Android Gradle compilation, Compose semantic compilation, APK packaging, or device/GPU testing.
+
+## v0.5.1-mochi.2 (versionCode 24) — Cubic editor and optical slider restoration
+
+- Restored a direct-manipulation Bézier graph editor for Zoom In, Zoom Out, and Lens Switch profiles.
+- The curve graph uses the parametric cubic control polygon; the animated test marker evaluates `UniversalCubicBezier.transform` with a `LinearEasing` wall clock, so the preview uses the same inverse-Bx/By easing function as the adapter without double-easing time.
+- Control-handle movement rejects non-finite or runtime-invalid candidates. Numeric P1/P2 controls remain available for precision editing.
+- Added per-profile Reset Profile and a confirmed Reset All Tuning to Default action. Reset preserves the selected theme and does not mutate separately stored named profiles.
+- Replaced conventional Mochi sliders in curve/schedule settings with an SSZ optical slider. Its moving thumb is a real `MochiGlassSurface` using the shared backdrop, not a fake blur overlay.
+- Fixed Mochi graphics at `MochiGraphicsLevel.High`; migrated stored Mid/Extra selections and disabled legacy glass toggles to the fixed High policy. Removed Graphics Quality and renderer switches from Appearance.
+- Camera hooks, compatibility routing, Cubic adapters/solvers, observers, lens tracking and injector files are unchanged from v0.5.1-mochi.1.
+- APK is not included. Full Gradle/Kotlin compilation and device/GPU profiling remain the user's build/test step.
+
+
+## v0.5.1-mochi.1 (versionCode 23) — Native Mochi Compose UI
+
+- Replaced the React/WebView application renderer with Native Jetpack Compose.
+- Integrated Mochi Compose, iOS look and Lucide icon artifacts, all pinned to `0.8.5`.
+- Set the premium graphics default to `MochiGraphicsLevel.Extra`; enabled GLSL fallback and legacy full Liquid Glass where supported; left `forceGlsl=false` so AGSL remains the Android 13+ default.
+- Added Home, Zoom, Appearance and Data/Diagnostics native screens with Mochi glass surfaces, spring tab navigation, grouped settings, sliders and switches.
+- Reworked the Activity UI host so camera status polling, package fingerprint collection, LSPosed log reads and root restart work stay off the UI thread.
+- Reduced status-driven UI invalidation: heartbeat timestamps are retained internally; Compose state is published for meaningful status changes and connection transitions rather than every heartbeat.
+- Removed WebView/React/Vite/npm and external Liquid Glass registry tasks from the Android build graph.
+- Preserved compat.3 Camera 15 lock, Camera 16.x / Camera 17.x except 17.5.x Universal Cubic test policy, Full Observer suite, runtime guards and mathematical implementation.
+- No APK was built or included. Kotlin/Gradle compilation and on-device GPU/frame-pacing validation remain the owner's build/device checks.
+
+## v0.5.0-compat.3 (versionCode 22) — Camera 16.x / Camera 17.x Universal Cubic TESTING + FULL OBSERVER
+
+- Replaces exact-version / Camera-16.5-only policy with the requested family policy: every Camera 16.x build and every Camera 17.x build except 17.5.x enters `UNIVERSAL_CUBIC_TESTING_FULL_OBSERVER`.
+- Camera 15 remains `CAMERA15_LOCKED` across all 15.x builds. Camera 17.5.x is explicitly excluded from Cubic and Samsung-obfuscated hook bundles; it receives generic read-only Camera2/Choreographer observers only. Camera 18+ remains generic observer-only.
+- All Camera 16/17 test-lane versions attempt the same guarded Camera 17.0.00.43 reference adapter. The 79-target Camera 16 observation suite, six Camera 17 zoom targets, sixteen Camera 17 transition/preview/Maker targets, and one lens-selection target are attempted. Camera 16's legacy curve-list injector is OFF in this lane.
+- Universal Cubic is force-enabled in memory in the testing lane even when the saved `camera17.enabled` value is false; saved preferences are preserved.
+- Version routing parses numeric major/minor fields and accepts normal four-segment Samsung version names plus a trailing build suffix. It no longer treats exact APK version equality as a compatibility whitelist.
+- Strengthens the Bézier inverse solver with safeguarded Newton-Raphson and a 48-step bisection tail. The solver checks the analytic minimum of the quadratic derivative for both x(t) and y(t), preserves endpoints, and rejects non-monotone easing profiles.
+- Adds mathematical parity tests ensuring the sample-list trajectory and ValueAnimator fallback share the same log-ratio curve, including zoom-in and zoom-out over wide ratio ranges.
+- No APK was built. This release artifact is a source project for the user to build and test.
+
+### Validation boundary
+
+- Compatibility-core Kotlin smoke harness: **40,004 independent Bézier reference comparisons passed**, along with version-family routing, parser, trajectory, quantization, and duration checks.
+- The full Android Gradle project was not built and no APK was produced. No physical Camera 16.x/17.x device test is claimed. Runtime DEX mappings on versions other than the supplied reference builds remain to be verified by the user-provided one-shot logs.
+
+## v0.5.0-compat.2 (versionCode 21) — Camera 16.5 Universal Cubic TESTING + FULL OBSERVER
+
+- Adds a dedicated numeric `16.5.x` compatibility lane named `UNIVERSAL_CUBIC_TESTING_FULL_OBSERVER`; it is never reported as verified or healthy.
+- Attempts the Camera 17 Universal Cubic adapter against its guarded runtime structure on Camera 16.5.x. The Camera 17 class/member names remain reference candidates, not a verified Camera 16.5 DEX mapping. Any contract rejection fails open and leaves Samsung's native curve untouched.
+- Installs the full Camera 16.0.00.74-derived 79-target observation bundle for Camera 16.5.x, but explicitly disables the legacy Camera 16 curve-list replacement. The same bundle adds the generic Camera2 topology and Choreographer observers; their three registrations are now included in experimental coverage counts.
+- Attempts all six Camera 17 zoom observers, sixteen transition-observer targets, and the Camera 17 lens-selection observer. The duplicate public `CameraManager.getCameraCharacteristics(String)` target is deliberately deduplicated because the Camera 16 bundle already installs the identical Android method; Core2 logical/physical characteristic supplier targets remain active.
+- Keeps camera 15 locked, exact Camera 16.0.00.74 on its original Camera 16 path, exact Camera 17.0.00.43 on its original Camera 17 path, and other unverified versions observer-only.
+- Adds a diagnostic run ID to every SSZ trace event after the experimental run begins. The bounded asynchronous logger now holds up to 8,192 pending events and drains in batches of 128; dropped events are reported in the install summary.
+- Expands the read-only LSPosed filtered-log export window from 1 MiB / 2,000 records to 4 MiB / 10,000 records, so a single export is more likely to retain the install summary and the complete max-zoom → lens-handoff → zoom-out diagnostic run.
+- Automatically attempts Cubic in the Camera 16.5 test lane: the adapter is force-enabled in memory after its guarded contract check, even if the saved `camera17.enabled` preference is OFF. The UI shows `AUTO ON · TESTING`; the saved preference is neither overwritten nor persisted. Exact Camera 17 retains its original opt-in behavior.
+
+### Validation boundary
+
+- Compatibility/math/parser smoke harness: **40,004 independent Bézier comparisons passed**; compatibility policy, parser, trajectory law, quantization, and schedule checks passed.
+- The full Gradle unit-test/build could not run in this environment because the checksum-pinned Gradle Wrapper JAR was absent and `raw.githubusercontent.com` was not resolvable. Vite/TypeScript production checks could not run because npm dependencies and the retained Liquid Glass component snapshot are absent from the archive and the environment could not fetch them.
+- No APK build, Camera 16.5 DEX audit, or physical-device test is claimed. This is a full-source experimental iteration, not a tested binary.
+
+
+## v0.5.0-compat.1 (versionCode 20) — explicit compatibility and forensic reader
+
+- Uses the user-confirmed `SamsungSmoothZoom-LensSwitch-Animation-Experiment-0.1.1-FULL-SOURCE.zip` / 24 December 2026 20:14 WIB local build as the input baseline.
+- Adds explicit `CAMERA15_LOCKED`: no Camera feature hooks, Samsung observers, generic telemetry observers, cubic injection, or remote configuration after version detection. The pre-existing `ContextWrapper.attachBaseContext` bootstrap remains solely for context/version discovery and proceeds the original method unchanged.
+- Keeps Camera 16 exact `16.0.00.74` and Camera 17 exact `17.0.00.43` adapters separate. The `installCamera16()` and `installCamera17()` function bodies remain byte-identical to the input baseline.
+- Routes unverified Camera 16+ builds to only generic Camera2 metadata and runtime-discovered Choreographer observers; no Samsung obfuscated hooks or cubic adapter.
+- Adds read-only camera package version/signer/DEX diagnostics. No trusted signer/DEX digest pins are claimed until independently sourced and reviewed.
+- Adds a distinct LSPosed verbose reader and Liquid Glass panel. It filters by Camera UID, Camera PID mapping, and exact LSPosed client/package correlations; no LSPosed clear/delete is available.
+- Keeps APP EVENT LOG separate. Existing Clear control applies only to app-owned events.
+- Adds tests for Camera 15 locking, exact adapter registry decisions, parser filtering/PID reuse, observer-only health state, independent Bézier reference checks, Camera 16 vs Camera 17 trajectory laws, and the max-zoom/lens-handoff/0.5x transition correlator scenario.
+- Does not claim the synthetic transition test proves physical lens switching, preview-buffer continuity, or a device-level stutter fix.
+
+### Validation boundary
+
+- Protected Camera 16 / Camera 17 / Lens Core source hashes compared byte-identically with the 0.1.1 baseline.
+- `installCamera16()` and `installCamera17()` router bodies compared byte-identically.
+- Core Kotlin harness and actual uploaded LSPosed verbose sample checks are reported separately from Android Gradle/Vite builds.
+- Full Android Studio build and device test status must be reported from the user's build environment; source packaging is not a build result.
+
 ## v0.5.0 (versionCode 17) — Camera 17 Cubic first feature release
 
 - Exposes the V5.1 Camera 17 Cubic Bézier implementation to users through the existing Liquid Glass Zoom page, labeled **EARLY ACCESS**.
@@ -157,3 +296,18 @@
 - Adds a read-only `v9.m.run()` observer and stronger fallback animator start evidence.
 - Keeps Camera 16 protected files and Liquid Glass rendering components unchanged.
 - Device runtime and full APK build remain unverified.
+
+## 0.1.1
+- Removed invalid `PreviewAnimationLayerView.startSeamlessLensChangingAnimation` / `mSeamlessAnimator` target.
+- Added read-only Camera 17 `d8.a.a()` branch-6 lens-selection observer.
+- Added a branch-6 `onLensSelect` marker and a runtime-gated Lens Switch profile selector for the existing Camera 17 `ZoomView.H2(II)V` curve path.
+- Static DEX confirms `vc.j.V()` invokes a registered callback directly; actual callback-to-H2 thread correlation remains a device-runtime validation gate.
+- Default OFF; no Camera 16 hook or baseline v0.5.0 files changed.
+
+## Lens Switch Experiment 0.1.1 — development-only, not a release
+- Replaced the disproven Camera 16-era snapshot animator target with a read-only Camera 17.0.00.43 `d8.a.a()` branch-6 (`onLensSelect`) observer.
+- Added an opt-in profile selector around the existing Camera 17 `ZoomView.H2(II)V` transition adapter; default remains OFF.
+- Corrected DEX field validation: `d8.a.c` is declared as `java.lang.Enum`, while branch 6 checks it as runtime type `l9.j0`.
+- Documented the `vc.j` preprocessing and `ba.n` UI-thread settings-notification path; the final listener-to-H2 correlation remains a runtime gate.
+- Explicitly records that LensSwitchTracker/LensHandoffPlanner/Camera2 adapters are not yet wired into runtime and do not provide physical-camera control or FOV compensation.
+- This experiment is not v0.6.0. No APK build or device validation is claimed.

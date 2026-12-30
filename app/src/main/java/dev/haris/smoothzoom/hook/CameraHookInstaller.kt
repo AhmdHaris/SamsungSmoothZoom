@@ -24,7 +24,9 @@ internal data class HookInstallationSummary(
 
 internal class CameraHookInstaller(
     private val module: XposedModule,
-    private val classLoader: ClassLoader
+    private val classLoader: ClassLoader,
+    /** False keeps all 79 Camera16 telemetry hooks but never replaces ZoomCurveData results. */
+    private val enableCustomCurveInjection: Boolean = true
 ) {
     private val lensSwitchSequence = AtomicLong(0)
     @Volatile private var activeLensSwitchId: Long = 0L
@@ -35,6 +37,11 @@ internal class CameraHookInstaller(
     )
 
     fun install(): HookInstallationSummary {
+        TraceLog.i(
+            "HOOK_CAMERA16_OBSERVER_BUNDLE",
+            "install_begin targets=${HookTargets.all.size} customCurveInjection=$enableCustomCurveInjection " +
+                "mode=${if (enableCustomCurveInjection) "LEGACY_ENGINE" else "READ_ONLY_OBSERVER"}"
+        )
         var installed = 0
         var skipped = 0
         HookTargets.all.forEach { target ->
@@ -252,30 +259,40 @@ internal class CameraHookInstaller(
                 var customCurveDecision = "not_applicable"
                 var effectiveCurveTrace = "not_recorded"
                 if (target.id == "view.curve.data.list") {
+                    // Keep diagnostic context available to the common trace line in both modes.
+                    // The read-only family lane may inspect these values, but never consumes them
+                    // to replace the native Camera 16 curve result.
                     val context = CustomZoomEngineContext.current()
                     val snapshot = RemoteZoomConfigReader.currentSnapshot()
                     val config = snapshot?.config
-                    val skipReason = CustomZoomEligibility.skipReason(context, config)
-                    if (skipReason != null) {
-                        customCurveDecision = "skipped:$skipReason"
+                    if (!enableCustomCurveInjection) {
+                        // The Universal Cubic family-testing lane uses this legacy observer only to capture
+                        // native curve input/output. The Universal Cubic adapter is the sole
+                        // component allowed to attempt a curve mutation in that lane.
+                        customCurveDecision = "disabled:read_only_observer_bundle_universal_adapter_owns_experiment"
                     } else {
-                        val eligibleContext = requireNotNull(context)
-                        val eligibleConfig = requireNotNull(config)
-                        val outcome = runCatching {
-                            val sampleClass = Class.forName("C2.w", false, classLoader)
-                            CustomZoomCurveInjector.build(
-                                nativeResult = nativeCurveResult,
-                                fromZoomLevel = eligibleContext.fromZoomLevel,
-                                toZoomLevel = eligibleContext.toZoomLevel,
-                                config = eligibleConfig,
-                                sampleClass = sampleClass
-                            )
-                        }.getOrElse { error ->
-                            CustomZoomCurveInjector.Outcome(null, false, "injector_exception", "${error.javaClass.simpleName}:${error.message}")
-                        }
-                        customCurveDecision = "decision=${outcome.reason} ${outcome.detail}"
-                        if (outcome.applied && outcome.replacement != null) {
-                            result = outcome.replacement
+                        val skipReason = CustomZoomEligibility.skipReason(context, config)
+                        if (skipReason != null) {
+                            customCurveDecision = "skipped:$skipReason"
+                        } else {
+                            val eligibleContext = requireNotNull(context)
+                            val eligibleConfig = requireNotNull(config)
+                            val outcome = runCatching {
+                                val sampleClass = Class.forName("C2.w", false, classLoader)
+                                CustomZoomCurveInjector.build(
+                                    nativeResult = nativeCurveResult,
+                                    fromZoomLevel = eligibleContext.fromZoomLevel,
+                                    toZoomLevel = eligibleContext.toZoomLevel,
+                                    config = eligibleConfig,
+                                    sampleClass = sampleClass
+                                )
+                            }.getOrElse { error ->
+                                CustomZoomCurveInjector.Outcome(null, false, "injector_exception", "${error.javaClass.simpleName}:${error.message}")
+                            }
+                            customCurveDecision = "decision=${outcome.reason} ${outcome.detail}"
+                            if (outcome.applied && outcome.replacement != null) {
+                                result = outcome.replacement
+                            }
                         }
                     }
                     effectiveCurveTrace = safeCurveTrace("effective_curve") {

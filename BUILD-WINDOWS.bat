@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-set "VERSION=0.5.0"
+set "VERSION=0.5.6-material-container-delete-alert"
 set "DEBUG_APK=%~dp0dist\SamsungSmoothZoom-v%VERSION%-debug.apk"
 set "RELEASE_APK=%~dp0dist\SamsungSmoothZoom-v%VERSION%-release.apk"
 

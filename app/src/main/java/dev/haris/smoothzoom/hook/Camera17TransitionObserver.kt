@@ -161,16 +161,35 @@ internal object Camera17TransitionObserver {
         zoomTransitionCorrelator.noteMakerZoomRatioStaged(value, makerEventId)
     }
 
-    fun install(module: XposedModule, classLoader: ClassLoader): HookInstallationSummary {
+    fun install(
+        module: XposedModule,
+        classLoader: ClassLoader,
+        targetVersionName: String = CameraVersionProfile.CAMERA_17.versionName,
+        cameraManagerCharacteristicsAlreadyObserved: Boolean = false
+    ): HookInstallationSummary {
         val targets = buildTargets()
         check(targets.size == TOTAL_TARGETS) { "Camera 17 transition target count changed unexpectedly" }
         var installed = 0
         var skipped = 0
         var failures = 0
 
-        TraceLog.i(TAG_STATE, "install_begin targets=${targets.size} mode=READ_ONLY_SAMPLED")
+        TraceLog.i(
+            TAG_STATE,
+            "install_begin targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+                "targets=${targets.size} mode=READ_ONLY_SAMPLED"
+        )
 
         targets.forEach { target ->
+            if (cameraManagerCharacteristicsAlreadyObserved && target.id == "camera17.camera.characteristics") {
+                skipped++
+                TraceLog.i(
+                    TAG_CHARACTERISTICS,
+                    "target_deduplicated id=${target.id} reason=already_installed_by_Camera2MetadataObserver " +
+                        "method=android.hardware.camera2.CameraManager#getCameraCharacteristics(String) " +
+                        "targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName}"
+                )
+                return@forEach
+            }
             try {
                 val owner = Class.forName(target.owner, false, classLoader)
                 val parameterTypes = target.parameterTypeNames.map { resolveType(it, classLoader) }.toTypedArray()
@@ -191,8 +210,10 @@ internal object Camera17TransitionObserver {
         armFrameWindow("observer_install_baseline")
         TraceLog.i(
             TAG_STATE,
-            "install_complete installed=$installed skipped=$skipped total=${targets.size} " +
-                "failures=$failures frameSamplesPerWindow=$MAX_PREVIEW_SAMPLES_PER_WINDOW"
+            "install_complete targetVersion=$targetVersionName referenceMapping=${CameraVersionProfile.CAMERA_17.versionName} " +
+                "installed=$installed skipped=$skipped total=${targets.size} failures=$failures " +
+                "deduplicated=${if (cameraManagerCharacteristicsAlreadyObserved) 1 else 0} " +
+                "frameSamplesPerWindow=$MAX_PREVIEW_SAMPLES_PER_WINDOW"
         )
         return HookInstallationSummary(installed, skipped, targets.size, failures)
     }

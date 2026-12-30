@@ -37,8 +37,8 @@ Copy-Item signing.properties.example signing.properties
 
 Expected outputs in `dist/`:
 
-- `SamsungSmoothZoom-v0.5.0-debug.apk`
-- `SamsungSmoothZoom-v0.5.0-release.apk` (only when signing is configured)
+- `SamsungSmoothZoom-v0.5.6-material-container-delete-alert-debug.apk`
+- `SamsungSmoothZoom-v0.5.6-material-container-delete-alert-release.apk` (only when signing is configured)
 
 ## Critical update compatibility
 

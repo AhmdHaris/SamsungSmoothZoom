@@ -145,14 +145,21 @@ class AppConfigTest {
     fun camera17EngineHasSeparateOptInAndDoesNotReuseCamera16Toggle() {
         val defaults = AppConfig()
         assertFalse(defaults.camera17.enabled)
+        assertFalse(defaults.camera17.lensTransitionCurveEnabled)
         val configured = defaults.copy(
             customEngineEnabled = true,
-            camera17 = Camera17ZoomSettings(enabled = true, sampleIntervalMs = 8)
+            camera17 = Camera17ZoomSettings(
+                enabled = true,
+                sampleIntervalMs = 8,
+                lensTransitionCurveEnabled = true
+            )
         )
         val restored = AppConfig.fromJson(configured.toJson())
         assertEquals(true, restored.customEngineEnabled)
         assertEquals(true, restored.camera17.enabled)
         assertEquals(8, restored.camera17.sampleIntervalMs)
+        assertTrue(restored.camera17.lensTransitionCurveEnabled)
+        assertEquals(true, restored.toJson().getJSONObject("camera17").getBoolean("lensTransitionCurveEnabled"))
         assertEquals(650, restored.camera17.zoomIn.durationMs)
         assertEquals(500, restored.camera17.zoomOut.durationMs)
 
@@ -162,6 +169,7 @@ class AppConfigTest {
         ).toJson())
         assertFalse(camera17Only.customEngineEnabled)
         assertEquals(true, camera17Only.camera17.enabled)
+        assertFalse(camera17Only.camera17.lensTransitionCurveEnabled)
 
         val legacy = AppConfig.fromJson(JSONObject().put("schemaVersion", 4).put("customEngineEnabled", true))
         assertEquals(true, legacy.customEngineEnabled)
@@ -203,7 +211,22 @@ class AppConfigTest {
             sampleIntervalMs = 8,
             zoomOutDurationMs = 1400,
             zoomOutCurve = ZoomCurve.LINEAR,
-            zoomOutX1 = 0f, zoomOutY1 = 0f, zoomOutX2 = 1f, zoomOutY2 = 1f
+            zoomOutX1 = 0f, zoomOutY1 = 0f, zoomOutX2 = 1f, zoomOutY2 = 1f,
+            camera17 = Camera17ZoomSettings(
+                enabled = true,
+                zoomIn = Camera17ZoomProfile(
+                    durationMs = 1900,
+                    curve = ZoomCurve.CUSTOM,
+                    bezier = BezierPoints(0.2f, 0.1f, 0.7f, 0.9f)
+                ),
+                zoomOut = Camera17ZoomProfile(
+                    durationMs = 1700,
+                    curve = ZoomCurve.LINEAR,
+                    bezier = BezierPoints(0f, 0f, 1f, 1f)
+                ),
+                sampleIntervalMs = 8,
+                lensTransitionCurveEnabled = true
+            )
         )
 
         val reset = custom.resetTuningToDefaults()
@@ -219,6 +242,11 @@ class AppConfigTest {
         assertEquals(defaults.zoomOutDurationMs, reset.zoomOutDurationMs)
         assertEquals(defaults.zoomOutCurve, reset.zoomOutCurve)
         assertEquals(defaults.sampleIntervalMs, reset.sampleIntervalMs)
+        assertEquals(defaults.camera17, reset.camera17)
+        assertEquals(defaults.lensX1, reset.lensX1, 0f)
+        assertEquals(defaults.lensY1, reset.lensY1, 0f)
+        assertEquals(defaults.lensX2, reset.lensX2, 0f)
+        assertEquals(defaults.lensY2, reset.lensY2, 0f)
         assertEquals(false, reset.customEngineEnabled)
         assertEquals(false, reset.camera17.enabled)
         assertEquals(ThemeMode.LIGHT, reset.themeMode)

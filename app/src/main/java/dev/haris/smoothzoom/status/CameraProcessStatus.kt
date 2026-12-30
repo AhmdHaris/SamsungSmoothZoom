@@ -24,6 +24,8 @@ object CameraProcessStatusContract {
     // identifies the Camera17 adaptive engine. Legacy persisted observer-only values remain read-only.
     const val RUNTIME_MODE_CAMERA17_OBSERVER = RUNTIME_MODE_CAMERA17_ADAPTIVE
     const val RUNTIME_MODE_CAMERA17_OBSERVER_LEGACY = "CAMERA17_OBSERVER"
+    const val RUNTIME_MODE_UNIVERSAL_CUBIC_TESTING = "UNIVERSAL_CUBIC_TESTING_FULL_OBSERVER"
+    const val RUNTIME_MODE_OBSERVER_ONLY = "OBSERVER_ONLY"
     const val RUNTIME_MODE_UNKNOWN = "UNKNOWN"
 
     const val KEY_LAST_HEARTBEAT_MS = "last_heartbeat_ms"
@@ -112,7 +114,9 @@ class CameraProcessStatusReader(context: Context) {
         ).orEmpty().takeIf {
             it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA16_ENGINE ||
                 it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_ADAPTIVE ||
-                it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER_LEGACY
+                it == CameraProcessStatusContract.RUNTIME_MODE_CAMERA17_OBSERVER_LEGACY ||
+                it == CameraProcessStatusContract.RUNTIME_MODE_UNIVERSAL_CUBIC_TESTING ||
+                it == CameraProcessStatusContract.RUNTIME_MODE_OBSERVER_ONLY
         } ?: CameraProcessStatusContract.RUNTIME_MODE_UNKNOWN
     )
 }

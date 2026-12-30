@@ -221,4 +221,29 @@ class Camera17ZoomTransitionCorrelatorTest {
         assertNull(closed.metadataStableSinceUs)
     }
 
+
+    @Test
+    fun maxZoomLensHandoffThenZoomOutKeepsOnlyNewestTransitionWindow() {
+        val events = mutableListOf<Camera17ZoomTransitionCorrelator.Event>()
+        val correlator = Camera17ZoomTransitionCorrelator(onEvent = { events += it })
+        correlator.recordFrame(frame(100, 5_000_000_000L, resultZoom = "30.0", resultCrop = "[900,650][3100,2350]"))
+
+        // Synthetic observer event order for the critical user regression scenario:
+        // max zoom -> lens-handoff-associated marker -> zoom-out to 0.5x.
+        // This verifies only correlator supersession, not that a physical lens switch occurred.
+        correlator.armZoomTarget("30.0", 700L, 5_010_000_000L)
+        correlator.armZoomTarget("12.0", 701L, 5_020_000_000L)
+        correlator.armZoomTarget("0.5", 702L, 5_030_000_000L)
+        correlator.recordFrame(frame(101, 5_043_000_000L, requestZoom = "0.5", resultZoom = "0.5", requestCrop = "[0,0][4000,3000]", resultCrop = "[0,0][4000,3000]"))
+
+        val closed = events.filterIsInstance<Camera17ZoomTransitionCorrelator.Event.Closed>()
+        assertEquals(2, closed.size)
+        assertEquals("superseded_by_new_zoom_marker", closed[0].reason)
+        assertEquals("superseded_by_new_zoom_marker", closed[1].reason)
+        val posts = events.filterIsInstance<Camera17ZoomTransitionCorrelator.Event.PostFrame>()
+        assertEquals(1, posts.size)
+        assertEquals(702L, posts.single().zoomEventId)
+        assertEquals("0.5", posts.single().jumpTargetRatio)
+    }
+
 }

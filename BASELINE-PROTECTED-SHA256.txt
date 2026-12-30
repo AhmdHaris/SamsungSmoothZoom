@@ -1,0 +1,23 @@
+Samsung Smooth Zoom · Protected Source Baseline
+Input: SamsungSmoothZoom-LensSwitch-Animation-Experiment-0.1.1-FULL-SOURCE.zip
+User-confirmed last local build from input: 2026-12-24 20:14 WIB
+
+Protected production files (SHA-256):
+1263859c9b7a8a370b1e46db05f2cfe4a8e3f86235460d44678c3f2d0af62d3c  app/src/main/java/dev/haris/smoothzoom/hook/HookTargets.kt
+a8a6856d9bbdcdec8b2349da0cb808d9ea2d1f5e532023c22a575ba22af76550  app/src/main/java/dev/haris/smoothzoom/hook/CameraHookInstaller.kt
+ec7da427c822582e9fc2299f3f3a3b7cf1e738f67386484631cb7282cb95c65b  app/src/main/java/dev/haris/smoothzoom/hook/CustomZoomEligibility.kt
+9f175de927634c5001c4dbbef243c1874d12fcdf41639ea8dd31977f02bc4c66  app/src/main/java/dev/haris/smoothzoom/hook/CustomZoomEngineContext.kt
+620a1b9106b09344871e3511f4dce7dfeea9dbb1912d43a979fe361352834804  app/src/main/java/dev/haris/smoothzoom/engine/CustomZoomCurveInjector.kt
+3b4f29d7d1c1df64822ad6caa14332573a0f4f10bc5213007284e274bbbf2985  app/src/main/java/dev/haris/smoothzoom/engine/ZoomCurveSampleGenerator.kt
+753eb6221a7c825a604f03776030ab1621fffc326aed81f6cc8d495210369d39  app/src/main/java/dev/haris/smoothzoom/util/CubicBezier.kt
+50d9b47fd3a2471bd3cf4319e76f29727a2d3a5b2ac0a4225b8de9805283d767  app/src/main/java/dev/haris/smoothzoom/hook/Camera17CubicCurveHook.kt
+dbc396dd20b244d89104fb76f00c15d53408ee725dac2b9c4e14d54d2a85a938  app/src/main/java/dev/haris/smoothzoom/engine/UniversalCubicZoomEngine.kt
+480e768497772655305aeacaee3aeda6ece2a040e62310843ffcb785270e3b48  app/src/main/java/dev/haris/smoothzoom/engine/Camera17ZoomLevelSchedule.kt
+d0b36f63eb804ec7e9d23a66659e44caa489d541a6f555edee18b7790f37ba76  app/src/main/java/dev/haris/smoothzoom/hook/TemporaryLinkedHashMapOverride.kt
+ca6c1d1539210be9d0bd19a1a33fcca69a5555dcda2d3b05aea427d6ccab6ce1  app/src/main/java/dev/haris/smoothzoom/lens/LensSwitchTracker.kt
+d3d6f837253a0f43f8ee75c952895cc88aa598a8320ba258f24bde74c4ebcf2b  app/src/main/java/dev/haris/smoothzoom/lens/LensHandoffPlanner.kt
+5de1b29129f9c5b94179f7bb8d65c3bb9043252f7d16b9ff0d3c1434eba44daa  app/src/main/java/dev/haris/smoothzoom/lens/LensFrameAnalyzer.kt
+
+The CameraVersionRouter function bodies are independently verified by tools/verify-protected-baseline.py:
+installCamera16(): 92b9faf6c7821af5f8421f9867893ca269590a0bb35220867233918e4875fbcd
+installCamera17(): bbdd54d97e704ee323712ad0f0388a514470fe767eed564dd422d0e34a798f21

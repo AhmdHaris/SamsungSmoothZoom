@@ -1,9 +1,9 @@
 import java.util.Properties
 import org.gradle.api.GradleException
-import org.gradle.api.tasks.Exec
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val releaseSigningFile = rootProject.file("signing.properties")
@@ -47,8 +47,8 @@ android {
         applicationId = "dev.haris.smoothzoom"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.5.0"
+        versionCode = 29
+        versionName = "0.5.6-material-container-delete-alert"
     }
 
     signingConfigs {
@@ -68,6 +68,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        compose = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -80,130 +84,8 @@ android {
     }
 }
 
-// Official Liquid Glass UI source is installed from its pinned shadcn registry bundle.
-// This is deliberately part of the Android build graph: APK packaging cannot succeed
-// with a placeholder page or a missing React/WebGL2 bundle.
-val webUiDir = rootProject.file("web-ui")
-val liquidGlassRequiredSources = listOf(
-    // Every file in the official registry block: its barrel exports all public components,
-    // so all dependencies must exist before TypeScript can resolve the barrel safely.
-    "src/components/liquid-glass/controls/Checkbox.tsx",
-    "src/components/liquid-glass/controls/Icon.tsx",
-    "src/components/liquid-glass/controls/RangeSlider.tsx",
-    "src/components/liquid-glass/controls/Switch.tsx",
-    "src/components/liquid-glass/controls/glass/draw.ts",
-    "src/components/liquid-glass/controls/glass/physics.ts",
-    "src/components/liquid-glass/controls/glass/runtime.ts",
-    "src/components/liquid-glass/controls/glass/tokens.ts",
-    "src/components/liquid-glass/controls/glass/useGlassCanvas.ts",
-    "src/components/liquid-glass/controls/shared.ts",
-    "src/components/liquid-glass/dom-snapshot.ts",
-    "src/components/liquid-glass/engine.ts",
-    "src/components/liquid-glass/glass-accordion.tsx",
-    "src/components/liquid-glass/glass-action-button.tsx",
-    "src/components/liquid-glass/glass-badge.tsx",
-    "src/components/liquid-glass/glass-button-group.tsx",
-    "src/components/liquid-glass/glass-button.tsx",
-    "src/components/liquid-glass/glass-card.tsx",
-    "src/components/liquid-glass/glass-counter.tsx",
-    "src/components/liquid-glass/glass-date-reel.tsx",
-    "src/components/liquid-glass/glass-dialog.tsx",
-    "src/components/liquid-glass/glass-dropdown-menu.tsx",
-    "src/components/liquid-glass/glass-gather.ts",
-    "src/components/liquid-glass/glass-input.tsx",
-    "src/components/liquid-glass/glass-layer.tsx",
-    "src/components/liquid-glass/glass-lens.tsx",
-    "src/components/liquid-glass/glass-menu.tsx",
-    "src/components/liquid-glass/glass-popover.tsx",
-    "src/components/liquid-glass/glass-popup.tsx",
-    "src/components/liquid-glass/glass-search.tsx",
-    "src/components/liquid-glass/glass-select.tsx",
-    "src/components/liquid-glass/glass-slide-to-confirm.tsx",
-    "src/components/liquid-glass/glass-sweep.ts",
-    "src/components/liquid-glass/glass-tabs.tsx",
-    "src/components/liquid-glass/glass-toast.tsx",
-    "src/components/liquid-glass/glass-wave-model.ts",
-    "src/components/liquid-glass/glass-wave-renderer.ts",
-    "src/components/liquid-glass/index.ts"
-).map(webUiDir::resolve)
-val packagedLiquidGlassDir = layout.projectDirectory.dir("src/main/assets/liquidglass")
-val isWindowsHost = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
-
-fun npmCommand(vararg args: String): List<String> = if (isWindowsHost) {
-    listOf("cmd", "/c", "npm.cmd", *args)
-} else {
-    listOf("npm", *args)
-}
-
-fun npxCommand(vararg args: String): List<String> = if (isWindowsHost) {
-    listOf("cmd", "/c", "npx.cmd", *args)
-} else {
-    listOf("npx", *args)
-}
-
-val installLiquidGlassNpmDependencies = tasks.register<Exec>("installLiquidGlassNpmDependencies") {
-    group = "liquid glass"
-    description = "Install the React, Vite, Tailwind and Liquid Glass runtime dependencies declared by package.json."
-    workingDir = webUiDir
-    commandLine(npmCommand("install", "--no-audit", "--no-fund"))
-    inputs.file(webUiDir.resolve("package.json"))
-    inputs.file(webUiDir.resolve("components.json"))
-    outputs.dir(webUiDir.resolve("node_modules"))
-}
-
-val installOfficialLiquidGlassComponents = tasks.register<Exec>("installOfficialLiquidGlassComponents") {
-    group = "liquid glass"
-    description = "Install the official Liquid Glass v3.4 component sources from the project registry URL."
-    dependsOn(installLiquidGlassNpmDependencies)
-    workingDir = webUiDir
-    commandLine(
-        npxCommand(
-            "--yes",
-            "shadcn@4.24.1",
-            "add",
-            "https://liquidglass.onemorethink.dev/r/liquid-glass.json",
-            "--yes",
-            "--overwrite"
-        )
-    )
-    onlyIf("Install the complete official registry block when any registry source file is missing") {
-        liquidGlassRequiredSources.any { !it.isFile }
-    }
-    outputs.files(liquidGlassRequiredSources)
-}
-
-val buildLiquidGlassUi = tasks.register<Exec>("buildLiquidGlassUi") {
-    group = "liquid glass"
-    description = "Compile the official Liquid Glass React UI and package its WebGL2 assets into the Android app."
-    dependsOn(installOfficialLiquidGlassComponents)
-    workingDir = webUiDir
-    commandLine(npmCommand("run", "build"))
-    inputs.dir(webUiDir.resolve("src"))
-    inputs.file(webUiDir.resolve("index.html"))
-    inputs.file(webUiDir.resolve("vite.config.ts"))
-    inputs.file(webUiDir.resolve("tsconfig.json"))
-    inputs.file(webUiDir.resolve("package.json"))
-    inputs.file(webUiDir.resolve("components.json"))
-    outputs.dir(packagedLiquidGlassDir)
-    doLast {
-        val index = packagedLiquidGlassDir.file("index.html").asFile
-        val bundledAssets = packagedLiquidGlassDir.asFileTree.matching {
-            include("assets/**/*.js", "assets/**/*.css")
-        }.files
-        val hasJavaScript = bundledAssets.any { it.extension.equals("js", ignoreCase = true) }
-        val hasStylesheet = bundledAssets.any { it.extension.equals("css", ignoreCase = true) }
-        if (!index.isFile || index.length() < 200L || !hasJavaScript || !hasStylesheet) {
-            throw GradleException(
-                "Liquid Glass UI build is incomplete. Expected index.html plus bundled JavaScript and CSS in " +
-                    "app/src/main/assets/liquidglass/. APK packaging is blocked."
-            )
-        }
-    }
-}
-
-tasks.named("preBuild").configure {
-    dependsOn(buildLiquidGlassUi)
-}
+// Native Compose is the only application UI renderer. There is no WebView/React/npm task
+// in the Android build graph; all UI dependencies are pinned Maven artifacts.
 
 // Guard every release packaging entry point. This prevents direct invocation of
 // packageRelease or bundleRelease from creating an unsigned user-facing artifact.
@@ -224,10 +106,20 @@ dependencies {
     // Module-app side service API for the read/write half of libxposed remote preferences.
     implementation("io.github.libxposed:service:102.0.0")
 
-    // Native Android host and secure local asset origin for the React UI.
+    // Native Android host and Jetpack Compose runtime alignment.
     implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core:1.19.1")
-    implementation("androidx.webkit:webkit:1.14.0")
+    implementation(platform("androidx.compose:compose-bom:2026.02.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
+
+    // Pinned Mochi 0.8.5 native design system, iOS look and bundled Lucide icons.
+    implementation("io.github.feice11:mochi-compose:0.8.5")
+    implementation("io.github.feice11:mochi-ios:0.8.5")
+    implementation("io.github.feice11:mochi-icons:0.8.5")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")

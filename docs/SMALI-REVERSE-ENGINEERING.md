@@ -124,6 +124,9 @@ This explains why the Photo 30x → Video 1x log alone cannot prove a hard-coded
 
 ## 8. Physical lens switch and preview animation
 
+> **Build-scope warning:** This section records an older supplied Camera DEX investigation (Camera 16-era source). It is not evidence for Samsung Camera 17.0.00.43. The Camera 17.0.00.43 archive separately supplied for Lens Switch Experiment 0.1.1 does not contain `PreviewAnimationLayerView.startSeamlessLensChangingAnimation()` or `mSeamlessAnimator`; do not reuse this section as a Camera 17 hook contract.
+
+
 The supplied `ZoomPresenter` DEX contains these exact methods:
 
 - `onSwitchLensRequested(int): boolean` (private)

@@ -198,6 +198,24 @@ class CameraProcessStatusSnapshotTest {
     }
 
     @Test
+    fun observerOnlyRuntimeCanBeConnectedButIsNeverHealthy() {
+        val snapshot = CameraProcessStatusSnapshot(
+            heartbeatSupported = true,
+            lastHeartbeatAtMs = 10_000L,
+            moduleVersion = "0.5.0-compat.3",
+            configBridgeReady = false,
+            hookInstallationCompleted = true,
+            hooksInstalled = 3,
+            hooksSkipped = 0,
+            hooksTotal = 3,
+            observerSetupFailures = 0,
+            runtimeMode = CameraProcessStatusContract.RUNTIME_MODE_OBSERVER_ONLY
+        )
+        assertTrue(snapshot.isConnected(nowMs = 10_001L))
+        assertFalse(snapshot.isHealthy(nowMs = 10_001L))
+    }
+
+    @Test
     fun heartbeatAgeIsCalculatedWithoutRounding() {
         val snapshot = CameraProcessStatusSnapshot(lastHeartbeatAtMs = 10_000L)
         assertEquals(2_500L, snapshot.ageMs(nowMs = 12_500L))

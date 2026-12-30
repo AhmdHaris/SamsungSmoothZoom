@@ -5,6 +5,7 @@
 
     <application
         android:name=".SmoothZoomApplication"
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:label="Samsung Smooth Zoom"

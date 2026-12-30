@@ -31,6 +31,32 @@ class UniversalCubicZoomEngineTest {
         assertTrue(kotlin.math.abs(fraction - (1f / 3f)) < 0.001f)
     }
 
+
+    @Test fun sampleListAndValueAnimatorFallbackFollowTheSameLogTrajectory() {
+        val points = BezierPoints(0.42f, 0f, 0.20f, 1f)
+        val start = 30f
+        val end = 0.5f
+        val duration = 1_000
+        val samples = UniversalCubicZoomEngine.generate(start, end, duration, points, 4)
+        val fallback = UniversalCubicZoomEngine.createLinearRatioMapper(start, end, points)
+        for (sample in samples) {
+            val t = sample.elapsedMs.toFloat() / duration.toFloat()
+            val fraction = fallback(t)
+            val reconstructedRatio = start + (end - start) * fraction
+            assertTrue("fallback/sample trajectory mismatch at ${sample.elapsedMs}ms", kotlin.math.abs(reconstructedRatio - sample.zoomRatio) <= 2e-4f)
+        }
+    }
+
+    @Test fun multiplicativeMidpointIsSymmetricForBothZoomDirections() {
+        val points = BezierPoints(0f, 0f, 1f, 1f)
+        val zoomIn = UniversalCubicZoomEngine.generate(0.5f, 32f, 1_000, points, 4)
+        val zoomOut = UniversalCubicZoomEngine.generate(32f, 0.5f, 1_000, points, 4)
+        val zoomInMid = zoomIn.single { it.elapsedMs == 500 }.zoomRatio
+        val zoomOutMid = zoomOut.single { it.elapsedMs == 500 }.zoomRatio
+        assertTrue(kotlin.math.abs(zoomInMid - 4f) < 1e-4f)
+        assertTrue(kotlin.math.abs(zoomOutMid - 4f) < 1e-4f)
+    }
+
     @Test fun preservesMonotonicZoomOut() {
         val samples = UniversalCubicZoomEngine.generate(12f, 0.5f, 500, BezierPoints(0.42f, 0f, 0.58f, 1f), 16)
         assertEquals(12f, samples.first().zoomRatio)

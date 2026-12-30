@@ -15,7 +15,9 @@ data class Camera17ZoomSettings(
     val enabled: Boolean = false,
     val zoomIn: Camera17ZoomProfile = Camera17ZoomProfile(),
     val zoomOut: Camera17ZoomProfile = Camera17ZoomProfile(durationMs = 500),
-    val sampleIntervalMs: Int = 16
+    val sampleIntervalMs: Int = 16,
+    /** Apply the separate Lens Switch profile only to ZoomView.H2 transitions correlated with onLensSelect. */
+    val lensTransitionCurveEnabled: Boolean = false
 )
 
 data class AppConfig(
@@ -26,7 +28,7 @@ data class AppConfig(
     val y1: Float = 0.00f,
     val x2: Float = 0.58f,
     val y2: Float = 1.00f,
-    // Physical lens-switch preview animation remains a separate, configuration-only domain.
+    // Lens selection uses a profile separate from Zoom In and Zoom Out; it is not FOV compensation.
     val lensSwitchDurationMs: Int = 300,
     val lensSwitchCurve: ZoomCurve = ZoomCurve.EASE_IN_OUT,
     val lensX1: Float = 0.42f,
@@ -71,6 +73,7 @@ data class AppConfig(
             put("sampleIntervalMs", camera17.sampleIntervalMs.coerceIn(MIN_SAMPLE_INTERVAL_MS, MAX_SAMPLE_INTERVAL_MS))
             put("zoomIn", zoomProfileJson(camera17.zoomIn))
             put("zoomOut", zoomProfileJson(camera17.zoomOut))
+            put("lensTransitionCurveEnabled", camera17.lensTransitionCurveEnabled)
         })
         put("themeMode", themeMode.name)
         put("profileName", profileName.take(40))
@@ -215,7 +218,8 @@ data class AppConfig(
                     zoomIn = parseCamera17Profile(camera17Json.optJSONObject("zoomIn"), defaultCamera17.zoomIn),
                     zoomOut = parseCamera17Profile(camera17Json.optJSONObject("zoomOut"), defaultCamera17.zoomOut),
                     sampleIntervalMs = camera17Json.optInt("sampleIntervalMs", defaultCamera17.sampleIntervalMs)
-                        .coerceIn(MIN_SAMPLE_INTERVAL_MS, MAX_SAMPLE_INTERVAL_MS)
+                        .coerceIn(MIN_SAMPLE_INTERVAL_MS, MAX_SAMPLE_INTERVAL_MS),
+                    lensTransitionCurveEnabled = camera17Json.optBoolean("lensTransitionCurveEnabled", false)
                 )
             )
         }

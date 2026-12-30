@@ -14,9 +14,11 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object TraceLog {
     private const val TAG = "SamsungSmoothZoom"
-    private const val MAX_EVENTS = 2048
-    private const val MAX_PENDING = 512
-    private const val DRAIN_BATCH_SIZE = 48
+    // A zoom/lens-switch test can emit several hundred correlated events in a short burst.
+    // Keep it bounded, but large enough that one diagnostic run does not evict its own evidence.
+    private const val MAX_EVENTS = 8192
+    private const val MAX_PENDING = 8192
+    private const val DRAIN_BATCH_SIZE = 128
 
     private data class PendingEvent(
         val priority: Int,
@@ -32,12 +34,22 @@ object TraceLog {
     private val logger = Handler(loggerThread.looper)
 
     @Volatile private var module: XposedModule? = null
+    @Volatile private var diagnosticSessionId: String = "none"
     private var drainScheduled = false
-    private var droppedPendingEvents = 0L
+    private val droppedPendingEvents = AtomicLong(0L)
 
     fun attach(owner: XposedModule) {
         module = owner
         i("TRACE", "async bounded logger attached")
+    }
+
+    fun beginDiagnosticSession(sessionId: String) {
+        synchronized(lock) {
+            diagnosticSessionId = sessionId.take(96).ifBlank { "unknown" }
+            // Report overflow for this diagnostic run, not cumulative drops from process startup.
+            droppedPendingEvents.set(0L)
+        }
+        i("TRACE_SESSION", "diagnostic_session_begin sessionId=$diagnosticSessionId queueCapacity=$MAX_PENDING drainBatch=$DRAIN_BATCH_SIZE")
     }
 
     fun i(area: String, message: String) = write(Log.INFO, area, message, null)
@@ -49,7 +61,7 @@ object TraceLog {
         val monoNs = System.nanoTime()
         val wallMs = System.currentTimeMillis()
         val thread = Thread.currentThread()
-        val line = "#${id.toString().padStart(5, '0')} wallMs=$wallMs monoNs=$monoNs tid=${thread.id} thread=${thread.name} [$area] $message"
+        val line = "#${id.toString().padStart(5, '0')} wallMs=$wallMs monoNs=$monoNs tid=${thread.id} thread=${thread.name} runId=$diagnosticSessionId [$area] $message"
         var shouldScheduleDrain = false
 
         synchronized(lock) {
@@ -58,7 +70,7 @@ object TraceLog {
 
             if (pending.size >= MAX_PENDING) {
                 pending.removeFirst()
-                droppedPendingEvents++
+                droppedPendingEvents.incrementAndGet()
             }
             pending.addLast(PendingEvent(priority, line, error))
 
@@ -107,5 +119,5 @@ object TraceLog {
 
     fun snapshot(): List<String> = synchronized(lock) { events.toList() }
 
-    fun droppedEventCount(): Long = synchronized(lock) { droppedPendingEvents }
+    fun droppedEventCount(): Long = droppedPendingEvents.get()
 }

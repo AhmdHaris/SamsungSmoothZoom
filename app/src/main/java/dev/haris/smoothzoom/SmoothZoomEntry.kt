@@ -41,12 +41,12 @@ class SmoothZoomEntry : XposedModule() {
 
         TraceLog.i("ENTRY", "camera classloader ready; package=${param.packageName}")
         // The router waits until both the app Context and final classloader are available.
-        // It then chooses exactly one version-specific hook branch or installs nothing.
+        // It applies the family policy, then checks each version-pinned runtime contract.
         CameraVersionRouter.onPackageReady(this, param.packageName, param.classLoader)
     }
 
     companion object {
         const val TARGET_PACKAGE = "com.sec.android.app.camera"
-        const val MODULE_VERSION = "0.5.0"
+        const val MODULE_VERSION = "0.5.6-material-container-delete-alert"
     }
 }

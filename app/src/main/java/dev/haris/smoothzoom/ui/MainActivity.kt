@@ -4,43 +4,41 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInfo
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.view.View
 import android.view.WindowManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.WindowCompat
-import androidx.webkit.WebViewAssetLoader
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import ui.feice.mochi.theme.MochiGraphics
+import ui.feice.mochi.theme.MochiGraphicsLevel
+import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 import dev.haris.smoothzoom.SmoothZoomApplication
 import dev.haris.smoothzoom.config.AppConfig
-import dev.haris.smoothzoom.hook.CameraVersionProfile
+import dev.haris.smoothzoom.diagnostics.CameraPackageFingerprintReader
+import dev.haris.smoothzoom.hook.CameraCompatibilityPolicy
 import dev.haris.smoothzoom.data.AppEventLog
 import dev.haris.smoothzoom.data.ConfigRepository
 import dev.haris.smoothzoom.root.RootCommandRunner
+import dev.haris.smoothzoom.root.LsposedVerboseLogReader
 import dev.haris.smoothzoom.status.CameraProcessStatusContract
 import dev.haris.smoothzoom.status.CameraProcessStatusReader
 import dev.haris.smoothzoom.status.CameraProcessStatusSnapshot
 import dev.haris.smoothzoom.status.CameraStatusReceiver
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Android host for the official Liquid Glass React UI.
- * The WebView is the only application UI. Configuration and privileged operations remain native.
+ * Native UI host. All camera-process hooks remain in the existing hook package;
+ * this Activity owns only presentation, configuration and explicit diagnostics actions.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var repository: ConfigRepository
@@ -48,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var exportConfigLauncher: ActivityResultLauncher<String>
     private lateinit var importConfigLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var exportLogsLauncher: ActivityResultLauncher<String>
+    private lateinit var exportLsposedLogsLauncher: ActivityResultLauncher<String>
 
     private var config = AppConfig()
     private var configRevision = 0L
@@ -57,63 +56,68 @@ class MainActivity : ComponentActivity() {
     private var cameraPackageInstalled = false
     private var cameraVersionName = ""
     private var cameraVersionCode = 0L
+    private var cameraPackageFingerprint: CameraPackageFingerprintReader.Snapshot? = null
+    private var cameraPackageFingerprintError: String? = null
+    private var lsposedLogSnapshot: LsposedVerboseLogReader.Snapshot? = null
+    private var lsposedLogReadInProgress = false
     private var restartBusy = false
     private var restartMessage: String? = null
     private var pendingExportConfigContent: String? = null
-
-    private var webView: WebView? = null
-    private var webPageReady = false
+    private var pendingExportLsposedLogsContent: String? = null
     private var cameraStatusReceiverRegistered = false
-    @Volatile private var snapshotJsonCache = "{}"
+    private var lastPublishedCameraConnected: Boolean? = null
+
     private val restartInFlight = AtomicBoolean(false)
+    private val cameraStatusReadInFlight = AtomicBoolean(false)
+    private val lsposedReadInFlight = AtomicBoolean(false)
+    private val fingerprintExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "SSZ-CameraFingerprint").apply { isDaemon = true }
+    }
+    private val lsposedReadExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "SSZ-LsposedVerboseReader").apply { isDaemon = true }
+    }
     private val restartExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "SSZ-CameraRestart").apply { isDaemon = true }
     }
-    private val statusHandler = Handler(Looper.getMainLooper())
-    private val statusRunnable = object : Runnable {
-        override fun run() {
-            refreshCameraStatus()
-            pushSnapshot()
-            statusHandler.postDelayed(this, STATUS_REFRESH_INTERVAL_MS)
-        }
+    private val statusExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "SSZ-CameraStatusPoll").apply { isDaemon = true }
     }
+    private var statusFuture: ScheduledFuture<*>? = null
+
+    var uiState by mutableStateOf(SszUiState())
+        private set
 
     private val cameraStatusReceiver = CameraStatusReceiver(onHeartbeatAccepted = {
-        refreshCameraStatus()
-        pushSnapshot()
+        refreshCameraStatusAsync()
     })
 
-    private val assetLoader by lazy {
-        WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = android.graphics.Color.rgb(12, 16, 24)
-        window.navigationBarColor = android.graphics.Color.rgb(12, 16, 24)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         repository = ConfigRepository(this)
         eventLog = AppEventLog(this)
         config = repository.load()
         publishConfig(config)
+        loadAppearancePreferences()
         readCameraPackageVersion()
-        refreshCameraStatus()
-        snapshotJsonCache = currentSnapshot().toString()
-
+        refreshCameraPackageFingerprint()
+        publishUiState()
         registerDocumentLaunchers()
-        createMainUi()
+
+        setContent {
+            SamsungSmoothZoomApp(
+                state = uiState,
+                activity = this@MainActivity
+            )
+        }
     }
 
     private fun registerDocumentLaunchers() {
-        exportConfigLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        exportConfigLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json")
+        ) { uri ->
             val content = pendingExportConfigContent ?: config.toJson().toString(2)
             pendingExportConfigContent = null
             if (uri != null) writeDocument(uri, content, "Configuration exported")
@@ -124,94 +128,29 @@ class MainActivity : ComponentActivity() {
                     val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: error("Cannot read selected configuration file")
                     require(raw.length <= MAX_IMPORT_BYTES) { "Configuration file is too large" }
-                    val imported = AppConfig.fromJson(JSONObject(raw))
-                    config = imported
+                    AppConfig.fromJson(JSONObject(raw))
+                }.onSuccess { imported ->
                     persistConfig(imported)
                     eventLog.add("Configuration imported: ${imported.profileName}")
-                    pushSnapshot()
+                    publishUiState()
                 }.onFailure { error ->
                     eventLog.add("Configuration import rejected: ${error.message}")
-                    pushSnapshot()
+                    publishUiState()
                 }
             }
         }
-        exportLogsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        exportLogsLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("text/plain")
+        ) { uri ->
             if (uri != null) writeDocument(uri, eventLog.read().joinToString("\n"), "App event log exported")
         }
-    }
-
-    private fun createMainUi() {
-        if (!hasPackagedLiquidGlassAssets()) {
-            showPackagingError()
-            return
+        exportLsposedLogsLauncher = registerForActivityResult(
+            ActivityResultContracts.CreateDocument("text/plain")
+        ) { uri ->
+            val content = pendingExportLsposedLogsContent.orEmpty()
+            pendingExportLsposedLogsContent = null
+            if (uri != null) writeDocument(uri, content, "LSPosed filtered camera log exported")
         }
-
-        val view = WebView(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(12, 16, 24))
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.allowFileAccessFromFileURLs = false
-            settings.allowUniversalAccessFromFileURLs = false
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-            settings.loadsImagesAutomatically = true
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = false
-            addJavascriptInterface(NativeBridge(), JS_BRIDGE_NAME)
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                    assetLoader.shouldInterceptRequest(request.url)
-
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val uri = request.url
-                    // Navigation stays on the packaged local UI origin. External URLs go through
-                    // the explicit native openExternal bridge rather than arbitrary WebView loads.
-                    return !(uri.scheme == "https" && uri.host == ASSET_HOST &&
-                        uri.path.orEmpty().startsWith("/assets/liquidglass/"))
-                }
-
-                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                    webPageReady = false
-                }
-
-                override fun onPageFinished(view: WebView, url: String?) {
-                    if (url?.startsWith(LOCAL_UI_URL) == true) {
-                        webPageReady = true
-                        pushSnapshot()
-                    }
-                }
-            }
-        }
-        webView = view
-        setContentView(view)
-        view.loadUrl(LOCAL_UI_URL)
-    }
-
-    private fun hasPackagedLiquidGlassAssets(): Boolean = runCatching {
-        assets.open("liquidglass/index.html").use { input -> input.read() >= 0 }
-        val bundledFiles = assets.list("liquidglass/assets").orEmpty()
-        bundledFiles.any { it.endsWith(".js", ignoreCase = true) } &&
-            bundledFiles.any { it.endsWith(".css", ignoreCase = true) }
-    }.getOrDefault(false)
-
-    private fun showPackagingError() {
-        val error = TextView(this).apply {
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 15f
-            setPadding(32, 32, 32, 32)
-            text = "Liquid Glass UI assets are missing from this APK.\n\nThe Android package build must complete the web-ui bundle task before packaging. This is a packaging error, not a camera-hook error."
-            setBackgroundColor(android.graphics.Color.rgb(12, 16, 24))
-        }
-        setContentView(error)
-        Log.e(TAG, "Liquid Glass UI assets are missing; refusing to show a setup-instruction placeholder")
     }
 
     override fun onStart() {
@@ -226,12 +165,25 @@ class MainActivity : ComponentActivity() {
                 cameraStatusReceiverRegistered = true
             }.onFailure { error -> Log.e(TAG, "Camera status receiver registration failed", error) }
         }
-        statusHandler.removeCallbacks(statusRunnable)
-        statusHandler.post(statusRunnable)
+        statusFuture?.cancel(true)
+        statusFuture = statusExecutor.scheduleWithFixedDelay(
+            {
+                val snapshot = runCatching { CameraProcessStatusReader(applicationContext).read() }.getOrNull()
+                if (snapshot != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) publishCameraStatus(snapshot)
+                    }
+                }
+            },
+            0L,
+            STATUS_REFRESH_INTERVAL_MS,
+            TimeUnit.MILLISECONDS
+        )
     }
 
     override fun onStop() {
-        statusHandler.removeCallbacks(statusRunnable)
+        statusFuture?.cancel(true)
+        statusFuture = null
         if (cameraStatusReceiverRegistered) {
             runCatching { unregisterReceiver(cameraStatusReceiver) }
             cameraStatusReceiverRegistered = false
@@ -240,21 +192,29 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        webPageReady = false
-        statusHandler.removeCallbacksAndMessages(null)
+        statusFuture?.cancel(true)
+        statusExecutor.shutdownNow()
         restartExecutor.shutdownNow()
-        webView?.apply {
-            stopLoading()
-            removeJavascriptInterface(JS_BRIDGE_NAME)
-            webChromeClient = null
-            destroy()
-        }
-        webView = null
+        fingerprintExecutor.shutdownNow()
+        lsposedReadExecutor.shutdownNow()
         super.onDestroy()
     }
 
-    private fun refreshCameraStatus() {
-        cameraStatus = CameraProcessStatusReader(this).read()
+    /** Fixed renderer policy: Mochi Extra is the highest public graphics level. */
+    private fun loadAppearancePreferences() {
+        val prefs = getSharedPreferences(APPEARANCE_PREFS, MODE_PRIVATE)
+        // Migrate every previous renderer preference to the requested highest Mochi level.
+        prefs.edit()
+            .putString(KEY_GRAPHICS_LEVEL, MochiGraphicsLevel.Extra.name)
+            .putBoolean(KEY_GLSL_ENABLED, true)
+            .putBoolean(KEY_LEGACY_FULL_GLASS, true)
+            .apply()
+
+        MochiGraphics.level = MochiGraphicsLevel.Extra
+        MochiGraphics.glslEnabled = true
+        MochiGraphics.forceGlsl = false
+        MochiGraphics.legacyFullLiquidGlass = true
+        eventLog.add("Mochi renderer policy: fixed Extra (highest level); 1.5x blur scale, highest supported display refresh rate, legacy GLES refraction where supported")
     }
 
     private fun readCameraPackageVersion() {
@@ -276,92 +236,99 @@ class MainActivity : ComponentActivity() {
         cameraVersionCode = info?.let(::packageVersionCode) ?: 0L
     }
 
-    @Suppress("DEPRECATION")
-    private fun packageVersionCode(info: PackageInfo): Long =
-        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-
-    private fun persistConfig(next: AppConfig) {
-        config = next
-        repository.save(next)
-        publishConfig(next)
-        configRevision += 1L
-        pushSnapshot()
-    }
-
-    private fun publishConfig(next: AppConfig) {
-        (application as? SmoothZoomApplication)?.publishConfig(next)
-    }
-
-    private fun currentSnapshot(): JSONObject {
-        val camera = JSONObject().apply {
-            put("heartbeatSupported", cameraStatus.heartbeatSupported)
-            put("connected", cameraStatus.isConnected())
-            put("healthy", cameraStatus.isHealthy())
-            put("lastHeartbeatAgeMs", cameraStatus.ageMs()?.let { it } ?: JSONObject.NULL)
-            put("moduleVersion", cameraStatus.moduleVersion)
-            put("configBridgeReady", cameraStatus.configBridgeReady)
-            put("hookInstallationCompleted", cameraStatus.hookInstallationCompleted)
-            put("hooksInstalled", cameraStatus.hooksInstalled)
-            put("hooksSkipped", cameraStatus.hooksSkipped)
-            put("hooksTotal", cameraStatus.hooksTotal)
-            put("observerSetupFailures", cameraStatus.observerSetupFailures)
-            put("runtimeMode", cameraStatus.runtimeMode)
+    /** DEX/signer fingerprint is evidence collection only; it never authorizes or selects a hook. */
+    private fun refreshCameraPackageFingerprint() {
+        if (!cameraPackageInstalled) {
+            cameraPackageFingerprint = null
+            cameraPackageFingerprintError = null
+            return
         }
-        val cameraFamily = when {
-            !cameraPackageInstalled -> "NOT_INSTALLED"
-            cameraVersionName.startsWith("16.") -> "CAMERA_16"
-            cameraVersionName.startsWith("17.") -> "CAMERA_17"
-            else -> "OTHER"
-        }
-        return JSONObject().apply {
-            put("config", config.toJson())
-            put("configRevision", configRevision)
-            put("camera", camera)
-            put("cameraPackageInstalled", cameraPackageInstalled)
-            put("cameraVersionName", cameraVersionName)
-            put("cameraVersionCode", cameraVersionCode)
-            put("cameraVersionFamily", cameraFamily)
-            put("cameraVersionVerified", CameraVersionProfile.fromVersionName(cameraVersionName) != null)
-            put("cameraRuntimeProfile", CameraVersionProfile.fromVersionName(cameraVersionName)?.runtimeMode ?: "UNSUPPORTED")
-            put("profiles", JSONArray(repository.profileNames()))
-            put("logs", JSONArray(eventLog.read()))
-            put("restartBusy", restartBusy)
-            put("restartMessage", restartMessage ?: JSONObject.NULL)
+        fingerprintExecutor.execute {
+            val outcome = runCatching {
+                CameraPackageFingerprintReader.read(this, RootCommandRunner.CAMERA_PACKAGE)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                cameraPackageFingerprint = outcome.getOrNull()
+                cameraPackageFingerprintError = outcome.exceptionOrNull()?.let {
+                    "Fingerprint collection failed: ${it.javaClass.simpleName}"
+                }
+                publishUiState()
+            }
         }
     }
 
-    private fun pushSnapshot() {
-        // All snapshot construction stays on the Activity/main thread. JavaScript-interface
-        // calls read only this immutable String, avoiding cross-thread access to repositories.
-        val json = currentSnapshot().toString()
-        snapshotJsonCache = json
-        if (!webPageReady) return
-        val script = "window.__smoothZoomReceiveState && window.__smoothZoomReceiveState($json);"
-        webView?.post { webView?.evaluateJavascript(script, null) }
+    /** Explicit user action only. The reader is read-only and never edits LSPosed's log file. */
+    fun refreshLsposedLogs() {
+        if (!lsposedReadInFlight.compareAndSet(false, true)) return
+        lsposedLogReadInProgress = true
+        publishUiState()
+        lsposedReadExecutor.execute {
+            val result = runCatching {
+                LsposedVerboseLogReader(this).readLatest(
+                    targetPackage = RootCommandRunner.CAMERA_PACKAGE,
+                    maxBytes = LsposedVerboseLogReader.DEFAULT_MAX_BYTES,
+                    maxRecords = LsposedVerboseLogReader.DEFAULT_MAX_RECORDS
+                )
+            }.getOrNull()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    lsposedLogReadInProgress = false
+                    lsposedReadInFlight.set(false)
+                    return@runOnUiThread
+                }
+                lsposedLogSnapshot = result
+                lsposedLogReadInProgress = false
+                lsposedReadInFlight.set(false)
+                if (result == null) eventLog.add("LSPosed verbose read failed unexpectedly")
+                publishUiState()
+            }
+        }
     }
 
-    private fun writeDocument(uri: Uri, content: String, successMessage: String) {
-        runCatching {
-            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
-                ?: error("Cannot open selected output file")
-            eventLog.add(successMessage)
-        }.onFailure { error -> eventLog.add("Document write failed: ${error.message}") }
-        pushSnapshot()
+    fun exportLsposedLogs() {
+        pendingExportLsposedLogsContent = lsposedLogSnapshot?.exportText()
+            ?: "Samsung Smooth Zoom · LSPosed verbose filtered log\nstatus=NOT_READ\nRun Refresh before exporting.\n"
+        exportLsposedLogsLauncher.launch("SamsungSmoothZoom-lsposed-camera-filtered.txt")
     }
 
-    private fun saveProfile(name: String, sourceConfig: AppConfig) {
+    fun exportConfig() {
+        pendingExportConfigContent = config.toJson().toString(2)
+        exportConfigLauncher.launch("SamsungSmoothZoom-${config.profileName}.json")
+    }
+
+    fun importConfig() = importConfigLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
+
+    fun exportAppLogs() = exportLogsLauncher.launch("SamsungSmoothZoom-app-log.txt")
+
+    fun clearAppLogs() {
+        eventLog.clear()
+        eventLog.add("App event log cleared")
+        publishUiState()
+    }
+
+    fun updateConfig(transform: (AppConfig) -> AppConfig) {
+        val next = runCatching { transform(config) }.getOrElse { error ->
+            eventLog.add("Configuration update rejected: ${error.message}")
+            publishUiState()
+            return
+        }
+        if (next != config) persistConfig(next)
+    }
+
+    fun saveCurrentProfile(name: String) {
         val safeName = name.trim().take(40)
         if (safeName.isBlank()) return
         runCatching {
-            val named = sourceConfig.copy(profileName = safeName)
+            val named = config.copy(profileName = safeName)
             repository.saveProfile(safeName, named)
             persistConfig(named)
             eventLog.add("Profile saved: $safeName")
         }.onFailure { error -> eventLog.add("Profile save failed: ${error.message}") }
-        pushSnapshot()
+        publishUiState()
     }
 
-    private fun loadProfile(name: String) {
+    fun loadProfile(name: String) {
         val loaded = repository.loadProfile(name)
         if (loaded == null) {
             eventLog.add("Profile not found: ${name.take(40)}")
@@ -369,18 +336,24 @@ class MainActivity : ComponentActivity() {
             persistConfig(loaded)
             eventLog.add("Profile loaded: ${loaded.profileName}")
         }
-        pushSnapshot()
+        publishUiState()
     }
 
-    private fun restartCamera(requestId: String) {
-        if (requestId.isBlank() || requestId.length > 100 || !restartInFlight.compareAndSet(false, true)) {
-            resolveJsAction(requestId, false, "A camera restart is already running or the request ID is invalid.")
-            return
-        }
+    fun deleteProfile(name: String) {
+        runCatching {
+            val removed = repository.deleteProfile(name)
+            if (removed) eventLog.add("Saved profile deleted: ${name.take(40)}")
+            else eventLog.add("Profile delete skipped; not found: ${name.take(40)}")
+        }.onFailure { error -> eventLog.add("Profile delete failed: ${error.message}") }
+        publishUiState()
+    }
+
+    fun restartCamera() {
+        if (!restartInFlight.compareAndSet(false, true)) return
         restartBusy = true
         restartMessage = null
         eventLog.add("Samsung Camera restart requested")
-        pushSnapshot()
+        publishUiState()
         restartExecutor.execute {
             val result = RootCommandRunner.restartSamsungCamera()
             runOnUiThread {
@@ -392,108 +365,120 @@ class MainActivity : ComponentActivity() {
                     "FAILED: ${result.output.take(220)} (exit=${result.exitCode ?: "n/a"})"
                 }
                 eventLog.add(restartMessage ?: "Camera restart finished")
-                pushSnapshot()
-                resolveJsAction(requestId, result.success, restartMessage.orEmpty())
+                publishUiState()
             }
         }
     }
 
-    private fun resolveJsAction(requestId: String, success: Boolean, message: String) {
-        val script = "window.__smoothZoomResolveAction && window.__smoothZoomResolveAction(" +
-            "${JSONObject.quote(requestId)}, $success, ${JSONObject.quote(message)});"
-        webView?.post { webView?.evaluateJavascript(script, null) }
-    }
+    fun refreshPackageFingerprint() = refreshCameraPackageFingerprint()
 
-    private fun openExternal(rawUrl: String) {
-        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return
+    fun openExternal(rawUrl: String) {
+        val uri = runCatching { android.net.Uri.parse(rawUrl.trim()) }.getOrNull() ?: return
         if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) return
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-            .onFailure { error -> eventLog.add("External link failed: ${error.message}"); pushSnapshot() }
+            .onFailure { error -> eventLog.add("External link failed: ${error.message}"); publishUiState() }
     }
 
-    private inner class NativeBridge {
-        @JavascriptInterface
-        fun getSnapshot(): String = snapshotJsonCache
-
-        @JavascriptInterface
-        fun saveConfig(rawJson: String) {
-            if (rawJson.length > MAX_CONFIG_BYTES) return
-            runOnUiThread {
-                runCatching { AppConfig.fromJson(JSONObject(rawJson)) }
-                    .onSuccess { next -> if (next != config) persistConfig(next) }
-                    .onFailure { error ->
-                        eventLog.add("Configuration update rejected: ${error.message}")
-                        pushSnapshot()
-                    }
+    /** Heartbeat callbacks only enqueue work; SharedPreferences and status parsing stay off the UI thread. */
+    private fun refreshCameraStatusAsync() {
+        if (!cameraStatusReadInFlight.compareAndSet(false, true)) return
+        statusExecutor.execute {
+            try {
+                val snapshot = runCatching { CameraProcessStatusReader(applicationContext).read() }.getOrNull()
+                    ?: return@execute
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) publishCameraStatus(snapshot)
+                }
+            } finally {
+                cameraStatusReadInFlight.set(false)
             }
         }
-
-        @JavascriptInterface
-        fun saveProfile(name: String, rawJson: String) {
-            if (rawJson.length > MAX_CONFIG_BYTES) return
-            runOnUiThread {
-                runCatching { AppConfig.fromJson(JSONObject(rawJson)) }
-                    .onSuccess { sourceConfig -> this@MainActivity.saveProfile(name, sourceConfig) }
-                    .onFailure { error ->
-                        eventLog.add("Profile save rejected: ${error.message}")
-                        pushSnapshot()
-                    }
-            }
-        }
-
-        @JavascriptInterface
-        fun loadProfile(name: String) = runOnUiThread { this@MainActivity.loadProfile(name.take(40)) }
-
-        @JavascriptInterface
-        fun refreshLogs() = runOnUiThread { pushSnapshot() }
-
-        @JavascriptInterface
-        fun clearLogs() = runOnUiThread {
-            eventLog.clear()
-            eventLog.add("App event log cleared")
-            pushSnapshot()
-        }
-
-        @JavascriptInterface
-        fun exportConfig(rawJson: String) {
-            if (rawJson.length > MAX_CONFIG_BYTES) return
-            runOnUiThread {
-                runCatching { AppConfig.fromJson(JSONObject(rawJson)).toJson().toString(2) }
-                    .onSuccess { content ->
-                        pendingExportConfigContent = content
-                        exportConfigLauncher.launch("SamsungSmoothZoom-${config.profileName}.json")
-                    }
-                    .onFailure { error ->
-                        eventLog.add("Configuration export rejected: ${error.message}")
-                        pushSnapshot()
-                    }
-            }
-        }
-
-        @JavascriptInterface
-        fun importConfig() = runOnUiThread {
-            importConfigLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
-        }
-
-        @JavascriptInterface
-        fun exportLogs() = runOnUiThread {
-            exportLogsLauncher.launch("SamsungSmoothZoom-app-log.txt")
-        }
-
-        @JavascriptInterface
-        fun restartCamera(requestId: String) = runOnUiThread { this@MainActivity.restartCamera(requestId) }
-
-        @JavascriptInterface
-        fun openExternal(url: String) = runOnUiThread { this@MainActivity.openExternal(url) }
     }
+
+    private fun persistConfig(next: AppConfig) {
+        config = next
+        repository.save(next)
+        publishConfig(next)
+        configRevision += 1L
+        eventLog.add("Configuration updated: ${next.profileName}")
+        publishUiState()
+    }
+
+    private fun publishConfig(next: AppConfig) {
+        (application as? SmoothZoomApplication)?.publishConfig(next)
+    }
+
+    private fun publishUiState() {
+        val compatibility = CameraCompatibilityPolicy.classify(RootCommandRunner.CAMERA_PACKAGE, cameraVersionName)
+        val fingerprint = cameraPackageFingerprint
+        val lsposed = lsposedLogSnapshot
+        uiState = SszUiState(
+            config = config,
+            configRevision = configRevision,
+            cameraStatus = cameraStatus,
+            cameraInstalled = cameraPackageInstalled,
+            cameraVersionName = cameraVersionName,
+            cameraVersionCode = cameraVersionCode,
+            compatibilityMode = compatibility.mode.name,
+            compatibilityReason = compatibility.reason,
+            runtimeProfile = compatibility.runtimeProfile,
+            fingerprintStatus = fingerprint?.status ?: if (cameraPackageFingerprintError == null) "PENDING" else "ERROR",
+            fingerprintDetail = fingerprint?.detail ?: cameraPackageFingerprintError.orEmpty().ifBlank {
+                "Package signer and DEX identity evidence is collected asynchronously."
+            },
+            fingerprintDexSha256 = fingerprint?.dexSha256,
+            fingerprintSignerSha256 = fingerprint?.signerSha256.orEmpty(),
+            lsposedLoading = lsposedLogReadInProgress,
+            lsposedStatus = lsposed?.status?.name ?: if (lsposedLogReadInProgress) "LOADING" else "NOT_READ",
+            lsposedSource = lsposed?.sourceFile,
+            lsposedMatchedRecords = lsposed?.matchedRecords ?: 0,
+            lsposedInputLines = lsposed?.inputLines ?: 0,
+            lsposedTruncated = lsposed?.truncated ?: false,
+            lsposedDetail = lsposed?.detail ?: "LSPosed verbose log has not been read. Refresh is manual and read-only.",
+            lsposedLines = lsposed?.renderedLines.orEmpty().takeLast(MAX_LSPOSED_ROWS),
+            appLogs = eventLog.read().takeLast(MAX_APP_LOG_ROWS),
+            profiles = repository.profileNames(),
+            restartBusy = restartBusy,
+            restartMessage = restartMessage
+        )
+        lastPublishedCameraConnected = cameraStatus.isConnected()
+    }
+
+    /** Keep the freshest heartbeat internally, but recompose UI only for meaningful status changes. */
+    private fun publishCameraStatus(snapshot: CameraProcessStatusSnapshot) {
+        val previousVisible = cameraStatus.copy(lastHeartbeatAtMs = 0L)
+        val nextVisible = snapshot.copy(lastHeartbeatAtMs = 0L)
+        val connectedNow = snapshot.isConnected()
+        val shouldPublish = previousVisible != nextVisible || lastPublishedCameraConnected != connectedNow
+        cameraStatus = snapshot
+        if (shouldPublish) {
+            lastPublishedCameraConnected = connectedNow
+            uiState = uiState.copy(cameraStatus = snapshot)
+        }
+    }
+
+    private fun writeDocument(uri: android.net.Uri, content: String, successMessage: String) {
+        runCatching {
+            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+                ?: error("Cannot open selected output file")
+            eventLog.add(successMessage)
+        }.onFailure { error -> eventLog.add("Document write failed: ${error.message}") }
+        publishUiState()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun packageVersionCode(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
     companion object {
         private const val TAG = "SamsungSmoothZoom"
-        private const val JS_BRIDGE_NAME = "SmoothZoomNative"
-        private const val ASSET_HOST = "appassets.androidplatform.net"
-        private const val LOCAL_UI_URL = "https://$ASSET_HOST/assets/liquidglass/index.html"
         private const val STATUS_REFRESH_INTERVAL_MS = 1_000L
-        private const val MAX_CONFIG_BYTES = 64 * 1024
         private const val MAX_IMPORT_BYTES = 128 * 1024
+        private const val MAX_APP_LOG_ROWS = 180
+        private const val MAX_LSPOSED_ROWS = 180
+        private const val APPEARANCE_PREFS = "smooth_zoom_appearance"
+        private const val KEY_GRAPHICS_LEVEL = "graphics_level"
+        private const val KEY_GLSL_ENABLED = "glsl_enabled"
+        private const val KEY_LEGACY_FULL_GLASS = "legacy_full_glass"
     }
 }
